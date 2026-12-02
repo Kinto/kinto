@@ -97,6 +97,7 @@ class OpenIDConnectPolicy(base_auth.CallbackAuthenticationPolicy):
             return jwt.decode(
                 access_token,
                 signing_key.key,
+                algorithms=[signing_key.algorithm_name],
                 # Verify issuer
                 issuer=self.issuer,
                 # Verify audience

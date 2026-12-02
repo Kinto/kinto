@@ -1,7 +1,10 @@
+import time
 import unittest
 from unittest import mock
 
 import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+from jwt.algorithms import RSAAlgorithm
 
 from kinto.core.testing import DummyRequest
 from kinto.plugins.openid import OpenIDConnectPolicy
@@ -271,6 +274,7 @@ class VerifyTokenTest(unittest.TestCase):
         }
         signing_key = mock.Mock()
         signing_key.key = "public-key"
+        signing_key.algorithm_name = "RS256"
 
         with (
             mock.patch("kinto.plugins.openid.jwt.PyJWKClient") as jwks_client,
@@ -287,9 +291,30 @@ class VerifyTokenTest(unittest.TestCase):
         decode.assert_called_with(
             "abc",
             "public-key",
+            algorithms=["RS256"],
             audience="rs-nonprod",
             issuer="https://fxa",
         )
+
+    def test_signed_jwt_with_matching_audience_is_decoded(self):
+        self.policy.audience = "rs-nonprod"
+        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        jwk = RSAAlgorithm.to_jwk(private_key.public_key(), as_dict=True)
+        signing_key = jwt.PyJWK({**jwk, "kid": "key-1"})
+        claims = {"iss": "https://fxa", "aud": "rs-nonprod", "exp": int(time.time()) + 60}
+        token = jwt.encode(claims, private_key, algorithm="RS256", headers={"kid": "key-1"})
+
+        with mock.patch("kinto.plugins.openid.jwt.PyJWKClient") as jwks_client:
+            jwks_client.return_value.get_signing_key_from_jwt.return_value = signing_key
+            assert self.policy._decode_jwt(token) == claims
+
+            other = jwt.encode(
+                {**claims, "aud": "other"},
+                private_key,
+                algorithm="RS256",
+                headers={"kid": "key-1"},
+            )
+            assert self.policy._decode_jwt(other) is None
 
     def test_return_none_if_token_is_invalid(self):
         self.policy.audience = "rs-nonprod"
