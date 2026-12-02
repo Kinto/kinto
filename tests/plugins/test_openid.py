@@ -188,6 +188,8 @@ class PolicyTest(unittest.TestCase):
         self.request.headers["Authorization"] = "Bearer xyz"
         self.request.registry.cache.get.return_value = {"sub": "me"}
         assert self.policy.unauthenticated_userid(self.request) == "me"
+        assert not self.verify.called
+        assert not self.request.registry.cache.set.called
 
     def test_payload_is_stored_in_cache(self):
         self.request.headers["Authorization"] = "Bearer xyz"

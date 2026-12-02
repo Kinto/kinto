@@ -57,8 +57,8 @@ class OpenIDConnectPolicy(base_auth.CallbackAuthenticationPolicy):
             payload = self._verify_token(access_token)
             if payload is None:
                 return None
-        # Save for next time / refresh ttl.
-        request.registry.cache.set(cache_key, payload, ttl=self.verification_ttl)
+            # Save for next time.
+            request.registry.cache.set(cache_key, payload, ttl=self.verification_ttl)
         request.bound_data["user_profile"] = payload
         # Extract meaningful field from userinfo (eg. email or sub)
         return payload.get(self.userid_field)
