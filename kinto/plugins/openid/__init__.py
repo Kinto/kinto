@@ -135,7 +135,7 @@ def includeme(config: Configurator) -> None:
 
         client_id = settings["multiauth.policy.%s.client_id" % name]
         audience = settings.get("multiauth.policy.%s.audience" % name, "")
-        header_type = settings.get("multiauth.policy.%s.header_type", "Bearer")
+        header_type = settings.get("multiauth.policy.%s.header_type" % name, "Bearer")
 
         providers_infos.append(
             {

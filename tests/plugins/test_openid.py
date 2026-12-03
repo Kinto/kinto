@@ -52,6 +52,7 @@ class OpenIDWebTest(support.BaseWebTest, unittest.TestCase):
         settings["multiauth.policy.google.client_id"] = "123"
         settings["multiauth.policy.google.client_secret"] = "789"
         settings["multiauth.policy.google.userid_field"] = "email"
+        settings["multiauth.policy.google.header_type"] = "Bearer+OIDC"
         settings["multiauth.policy.google.trusted_callback_urls"] = "http://ui.kinto.example.com/*"
         return settings
 
@@ -131,6 +132,11 @@ class HelloViewTest(OpenIDWebTest):
         assert len(capabilities["openid"]["providers"]) == 2
         assert "userinfo_endpoint" in capabilities["openid"]["providers"][0]
         assert "auth_path" in capabilities["openid"]["providers"][0]
+
+    def test_header_type_is_exposed_per_provider(self):
+        resp = self.app.get("/")
+        providers = resp.json["capabilities"]["openid"]["providers"]
+        assert [p["header_type"] for p in providers] == ["Bearer", "Bearer+OIDC"]
 
     def test_openid_in_openapi(self):
         resp = self.app.get("/__api__")
