@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 
 import requests
 
+from kinto.core import utils as core_utils
+
 
 _configs: dict[str, Any] = {}
 
@@ -17,6 +19,12 @@ def fetch_openid_config(issuer: str) -> Any:
         _configs[issuer] = resp.json()
 
     return _configs[issuer]
+
+
+def login_token_cache_key(hmac_secret: str, issuer: str, client_id: str, access_token: str) -> str:
+    """Cache key of an access token obtained with the login flow of this server."""
+    digest = core_utils.hmac_digest(hmac_secret, f"{issuer}:{client_id}:{access_token}")
+    return f"openid:login:{digest}"
 
 
 # Local ports are used by command-line clients (eg. ``kinto-http`` browser login).

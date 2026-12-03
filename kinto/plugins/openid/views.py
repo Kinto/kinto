@@ -15,12 +15,19 @@ from kinto.core.schema import URL
 from kinto.core.types import Request
 from kinto.core.utils import random_bytes_hex
 
-from .utils import DEFAULT_TRUSTED_LOCAL_CALLBACK_URLS, fetch_openid_config, is_trusted_callback
+from .utils import (
+    DEFAULT_TRUSTED_LOCAL_CALLBACK_URLS,
+    fetch_openid_config,
+    is_trusted_callback,
+    login_token_cache_key,
+)
 
 
 DEFAULT_STATE_TTL_SECONDS = 3600
 DEFAULT_STATE_LENGTH = 32
 DEFAULT_ALLOWED_SCOPES = "openid email profile"
+DEFAULT_VERIFICATION_TTL_SECONDS = 86400
+MAX_LOGIN_TOKEN_TTL_SECONDS = 30 * 24 * 3600
 
 
 class RedirectHeadersSchema(colander.MappingSchema):
@@ -255,6 +262,28 @@ def get_token(request: Request) -> None:
         "grant_type": "authorization_code",
     }
     resp = requests.post(token_endpoint, data=data)
+
+    # Remember the access tokens obtained here until they expire.
+    try:
+        tokens = resp.json()
+    except ValueError:
+        tokens = None
+    if resp.ok and isinstance(tokens, dict) and tokens.get("access_token"):
+        default_ttl = int(
+            settings.get(
+                settings_prefix + "verification_ttl_seconds", DEFAULT_VERIFICATION_TTL_SECONDS
+            )
+        )
+        try:
+            ttl = int(tokens.get("expires_in", default_ttl))
+        except (TypeError, ValueError):
+            ttl = default_ttl
+        ttl = min(ttl, MAX_LOGIN_TOKEN_TTL_SECONDS)
+        if ttl > 0:
+            hmac_secret = settings["userid_hmac_secret"]
+            access_token = str(tokens["access_token"])
+            cache_key = login_token_cache_key(hmac_secret, issuer, client_id, access_token)
+            request.registry.cache.set(cache_key, True, ttl=ttl)
 
     # The IdP response is forwarded to the client in the querystring/location hash.
     # (eg. callback=`http://localhost:3000/#tokens=`)
