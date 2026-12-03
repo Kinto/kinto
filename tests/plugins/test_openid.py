@@ -633,6 +633,73 @@ class TokenViewTest(OpenIDWebTest):
         assert location == "http://ui/#token=eyJhY2Nlc3NfdG9rZW4iOiAidG9rZW4ifQ%3D%3D"
 
 
+class TokenViewLoginTokenTest(OpenIDWebTest):
+    def setUp(self):
+        super().setUp()
+        self.app.app.registry.cache.set("openid:state:key", "http://ui/#tokens=", ttl=100)
+        # Mock call to trade on provider.
+        patch = mock.patch("kinto.plugins.openid.views.requests.post")
+        self.mocked_post = patch.start()
+        self.addCleanup(patch.stop)
+        self.tokens: dict = {"access_token": "opaque", "expires_in": 600}
+        self.mocked_post.return_value.ok = True
+        self.mocked_post.return_value.json.side_effect = lambda: self.tokens
+        self.mocked_post.return_value.text = "{}"
+
+    def trade(self):
+        self.app.get("/openid/google/token", params={"code": "abc", "state": "key"}, status=307)
+
+    def login_token_ttl(self):
+        hmac_secret = self.app.app.registry.settings["userid_hmac_secret"]
+        key = login_token_cache_key(hmac_secret, "https://google-issuer", "123", "opaque")
+        return self.app.app.registry.cache.ttl(key)
+
+    def test_access_token_is_remembered_until_it_expires(self):
+        self.trade()
+        assert 590 < self.login_token_ttl() <= 600
+
+    def test_verification_ttl_is_used_if_expires_in_is_missing_or_invalid(self):
+        for tokens in (
+            {"access_token": "opaque"},
+            {"access_token": "opaque", "expires_in": "soon"},
+        ):
+            self.app.app.registry.cache.set("openid:state:key", "http://ui/#tokens=", ttl=100)
+            self.tokens = tokens
+            self.trade()
+            assert 86390 < self.login_token_ttl() <= 86400
+
+    def test_access_token_is_remembered_at_most_30_days(self):
+        self.tokens["expires_in"] = 365 * 24 * 3600
+        self.trade()
+        assert 30 * 24 * 3600 - 10 < self.login_token_ttl() <= 30 * 24 * 3600
+
+    def test_access_token_is_not_remembered_if_expired(self):
+        self.tokens["expires_in"] = 0
+        self.trade()
+        assert self.login_token_ttl() < 0
+
+    def test_access_token_is_not_remembered_if_trade_failed(self):
+        self.mocked_post.return_value.ok = False
+        self.trade()
+        assert self.login_token_ttl() < 0
+
+    def test_access_token_is_not_remembered_if_response_is_not_json(self):
+        self.mocked_post.return_value.json.side_effect = ValueError
+        self.trade()
+        assert self.login_token_ttl() < 0
+
+    def test_access_token_obtained_with_login_can_be_used(self):
+        providers = self.app.get("/").json["capabilities"]["openid"]["providers"]
+        header_type = [p["header_type"] for p in providers if p["name"] == "google"][0]
+        self.trade()
+        with mock.patch("kinto.plugins.openid.requests.get") as mocked_get:
+            mocked_get.return_value.json.return_value = {"sub": "me", "email": "me@tld.com"}
+            resp = self.app.get("/", headers={"Authorization": f"{header_type} opaque"})
+            assert resp.json["user"]["id"].startswith("google:")
+            resp = self.app.get("/", headers={"Authorization": f"{header_type} other"})
+            assert "user" not in resp.json
+
+
 class TokenViewErrorTest(OpenIDWebTest):
     """The auth server may redirect back to the token endpoint with an error
     instead of a code (e.g. when audience is not found).  Kinto must forward
