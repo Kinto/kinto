@@ -25,6 +25,7 @@ def get_openid_configuration(url):
         "authorization_endpoint": "{base_url}/authorize".format(base_url=base_url),
         "userinfo_endpoint": "{base_url}/oauth/user".format(base_url=base_url),
         "token_endpoint": "{base_url}/oauth/token".format(base_url=base_url),
+        "jwks_uri": "{base_url}/jwks".format(base_url=base_url),
     }
     return m
 
