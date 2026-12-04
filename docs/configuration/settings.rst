@@ -766,6 +766,12 @@ OpenID Authentication should work as described in the :ref:`API docs <authentica
     # State string length (balance between collisions/security and cache size)
     multiauth.policy.google.state_length = 32
 
+.. note::
+
+    Unless ``audience`` is set, access tokens are only accepted if they were obtained
+    with the login flow of this server (``/openid/{name}/login``). They are kept in the
+    cache until they expire, which must be shared by all server instances.
+
 Of course, multiple OpenID providers can be enabled on the same Kinto server:
 
 .. code-block:: ini

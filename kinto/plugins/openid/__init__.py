@@ -13,7 +13,7 @@ from kinto.core import utils as core_utils
 from kinto.core.openapi import OpenAPI
 from kinto.core.types import Request
 
-from .utils import fetch_openid_config
+from .utils import fetch_openid_config, login_token_cache_key
 
 
 @implementer(IAuthenticationPolicy)
@@ -54,7 +54,7 @@ class OpenIDConnectPolicy(base_auth.CallbackAuthenticationPolicy):
         payload = request.registry.cache.get(cache_key)
         if payload is None:
             # This can take some time.
-            payload = self._verify_token(access_token)
+            payload = self._verify_token(access_token, request)
             if payload is None:
                 return None
             # Save for next time.
@@ -69,9 +69,13 @@ class OpenIDConnectPolicy(base_auth.CallbackAuthenticationPolicy):
         """
         return [("WWW-Authenticate", '%s realm="%s"' % (self.header_type, self.realm))]
 
-    def _verify_token(self, access_token: str) -> Any:
-        if self.audience != "" and self._decode_jwt(access_token) is None:
-            # Logged debug in `_decode_jwt()`.
+    def _verify_token(self, access_token: str, request: Request) -> Any:
+        if self.audience != "":
+            if self._decode_jwt(access_token) is None:
+                # Logged debug in `_decode_jwt()`.
+                return None
+        elif not self._obtained_with_login(access_token, request):
+            logger.debug("Access token was not obtained with login flow (%s)", self.issuer)
             return None
 
         uri = self.oid_config["userinfo_endpoint"]
@@ -85,6 +89,11 @@ class OpenIDConnectPolicy(base_auth.CallbackAuthenticationPolicy):
         except (requests.exceptions.HTTPError, ValueError, KeyError) as e:
             logger.debug("Unable to fetch user profile from %s (%s)" % (uri, e))
             return None
+
+    def _obtained_with_login(self, access_token: str, request: Request) -> bool:
+        hmac_secret = request.registry.settings["userid_hmac_secret"]
+        cache_key = login_token_cache_key(hmac_secret, self.issuer, self.client_id, access_token)
+        return request.registry.cache.get(cache_key) is not None
 
     def _get_jwks_client(self) -> jwt.PyJWKClient:
         if self._jwks_client is None:

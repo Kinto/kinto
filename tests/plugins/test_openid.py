@@ -8,7 +8,11 @@ from jwt.algorithms import RSAAlgorithm
 
 from kinto.core.testing import DummyRequest
 from kinto.plugins.openid import OpenIDConnectPolicy
-from kinto.plugins.openid.utils import fetch_openid_config, is_trusted_callback
+from kinto.plugins.openid.utils import (
+    fetch_openid_config,
+    is_trusted_callback,
+    login_token_cache_key,
+)
 
 from .. import support
 
@@ -21,6 +25,7 @@ def get_openid_configuration(url):
         "authorization_endpoint": "{base_url}/authorize".format(base_url=base_url),
         "userinfo_endpoint": "{base_url}/oauth/user".format(base_url=base_url),
         "token_endpoint": "{base_url}/oauth/token".format(base_url=base_url),
+        "jwks_uri": "{base_url}/jwks".format(base_url=base_url),
     }
     return m
 
@@ -184,7 +189,7 @@ class PolicyTest(unittest.TestCase):
     def test_can_specify_only_opaque_access_token(self):
         self.request.headers["Authorization"] = "Bearer xyz"
         assert self.policy.unauthenticated_userid(self.request) == "userid"
-        self.verify.assert_called_with("xyz")
+        self.verify.assert_called_with("xyz", self.request)
 
     def test_returns_none_if_no_cache_and_invalid_access_token(self):
         self.request.headers["Authorization"] = "Bearer xyz"
@@ -246,21 +251,34 @@ class VerifyTokenTest(unittest.TestCase):
 
         self.policy = OpenIDConnectPolicy(issuer="https://fxa", client_id="abc")
 
+        self.request = DummyRequest()
+        self.request.registry.settings["userid_hmac_secret"] = "secret"
+        # Access token obtained with login flow.
+        self.request.registry.cache.get.return_value = True
+
+    def test_returns_none_if_access_token_was_not_obtained_with_login(self):
+        self.request.registry.cache.get.return_value = None
+        assert self.policy._verify_token("abc", self.request) is None
+        assert not self.mocked_get.called
+        self.request.registry.cache.get.assert_called_with(
+            login_token_cache_key("secret", "https://fxa", "abc", "abc")
+        )
+
     def test_fetches_userinfo_if_id_token_is_none(self):
         self.mocked_get.return_value.json.side_effect = [{"sub": "me"}]
-        payload = self.policy._verify_token(access_token="abc")
+        payload = self.policy._verify_token("abc", self.request)
         assert payload["sub"] == "me"
 
     def test_returns_none_if_fetching_userinfo_fails(self):
         self.mocked_get.return_value.raise_for_status.side_effect = ValueError
-        payload = self.policy._verify_token(access_token="abc")
+        payload = self.policy._verify_token("abc", self.request)
         assert payload is None
 
     def test_returns_none_if_configured_audience_does_not_match(self):
         self.policy.audience = "rs-nonprod"
         with mock.patch.object(self.policy, "_decode_jwt") as mocked:
             mocked.return_value = None
-            payload = self.policy._verify_token(access_token="abc")
+            payload = self.policy._verify_token("abc", self.request)
 
         assert payload is None
         assert not self.mocked_get.called
@@ -270,7 +288,7 @@ class VerifyTokenTest(unittest.TestCase):
         self.mocked_get.return_value.json.side_effect = [{"sub": "me"}]
         with mock.patch.object(self.policy, "_decode_jwt") as mocked:
             mocked.return_value = mock.sentinel  # not None
-            payload = self.policy._verify_token(access_token="abc")
+            payload = self.policy._verify_token("abc", self.request)
 
         assert payload["sub"] == "me"
 
@@ -334,7 +352,7 @@ class VerifyTokenTest(unittest.TestCase):
         ):
             jwks_client.return_value.get_signing_key_from_jwt.return_value = signing_key
             decode.side_effect = jwt.exceptions.InvalidAudienceError
-            assert self.policy._verify_token("abc") is None
+            assert self.policy._verify_token("abc", self.request) is None
 
 
 class LoginViewTest(OpenIDWebTest):
@@ -620,6 +638,73 @@ class TokenViewTest(OpenIDWebTest):
             )
         location = resp.headers["Location"]
         assert location == "http://ui/#token=eyJhY2Nlc3NfdG9rZW4iOiAidG9rZW4ifQ%3D%3D"
+
+
+class TokenViewLoginTokenTest(OpenIDWebTest):
+    def setUp(self):
+        super().setUp()
+        self.app.app.registry.cache.set("openid:state:key", "http://ui/#tokens=", ttl=100)
+        # Mock call to trade on provider.
+        patch = mock.patch("kinto.plugins.openid.views.requests.post")
+        self.mocked_post = patch.start()
+        self.addCleanup(patch.stop)
+        self.tokens: dict = {"access_token": "opaque", "expires_in": 600}
+        self.mocked_post.return_value.ok = True
+        self.mocked_post.return_value.json.side_effect = lambda: self.tokens
+        self.mocked_post.return_value.text = "{}"
+
+    def trade(self):
+        self.app.get("/openid/google/token", params={"code": "abc", "state": "key"}, status=307)
+
+    def login_token_ttl(self):
+        hmac_secret = self.app.app.registry.settings["userid_hmac_secret"]
+        key = login_token_cache_key(hmac_secret, "https://google-issuer", "123", "opaque")
+        return self.app.app.registry.cache.ttl(key)
+
+    def test_access_token_is_remembered_until_it_expires(self):
+        self.trade()
+        assert 590 < self.login_token_ttl() <= 600
+
+    def test_verification_ttl_is_used_if_expires_in_is_missing_or_invalid(self):
+        for tokens in (
+            {"access_token": "opaque"},
+            {"access_token": "opaque", "expires_in": "soon"},
+        ):
+            self.app.app.registry.cache.set("openid:state:key", "http://ui/#tokens=", ttl=100)
+            self.tokens = tokens
+            self.trade()
+            assert 86390 < self.login_token_ttl() <= 86400
+
+    def test_access_token_is_remembered_at_most_30_days(self):
+        self.tokens["expires_in"] = 365 * 24 * 3600
+        self.trade()
+        assert 30 * 24 * 3600 - 10 < self.login_token_ttl() <= 30 * 24 * 3600
+
+    def test_access_token_is_not_remembered_if_expired(self):
+        self.tokens["expires_in"] = 0
+        self.trade()
+        assert self.login_token_ttl() < 0
+
+    def test_access_token_is_not_remembered_if_trade_failed(self):
+        self.mocked_post.return_value.ok = False
+        self.trade()
+        assert self.login_token_ttl() < 0
+
+    def test_access_token_is_not_remembered_if_response_is_not_json(self):
+        self.mocked_post.return_value.json.side_effect = ValueError
+        self.trade()
+        assert self.login_token_ttl() < 0
+
+    def test_access_token_obtained_with_login_can_be_used(self):
+        providers = self.app.get("/").json["capabilities"]["openid"]["providers"]
+        header_type = [p["header_type"] for p in providers if p["name"] == "google"][0]
+        self.trade()
+        with mock.patch("kinto.plugins.openid.requests.get") as mocked_get:
+            mocked_get.return_value.json.return_value = {"sub": "me", "email": "me@tld.com"}
+            resp = self.app.get("/", headers={"Authorization": f"{header_type} opaque"})
+            assert resp.json["user"]["id"].startswith("google:")
+            resp = self.app.get("/", headers={"Authorization": f"{header_type} other"})
+            assert "user" not in resp.json
 
 
 class TokenViewErrorTest(OpenIDWebTest):
