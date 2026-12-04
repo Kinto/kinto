@@ -1,5 +1,6 @@
 import time
 import unittest
+import urllib.parse
 from unittest import mock
 
 import jwt
@@ -640,7 +641,14 @@ class TokenViewTest(OpenIDWebTest):
         assert location == "http://ui/#token=eyJhY2Nlc3NfdG9rZW4iOiAidG9rZW4ifQ%3D%3D"
 
 
-class TokenViewLoginTokenTest(OpenIDWebTest):
+class TokenViewTradeTest(OpenIDWebTest):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        jwk = RSAAlgorithm.to_jwk(cls.private_key.public_key(), as_dict=True)
+        cls.signing_key = jwt.PyJWK({**jwk, "kid": "key-1"})
+
     def setUp(self):
         super().setUp()
         self.app.app.registry.cache.set("openid:state:key", "http://ui/#tokens=", ttl=100)
@@ -648,30 +656,52 @@ class TokenViewLoginTokenTest(OpenIDWebTest):
         patch = mock.patch("kinto.plugins.openid.views.requests.post")
         self.mocked_post = patch.start()
         self.addCleanup(patch.stop)
-        self.tokens: dict = {"access_token": "opaque", "expires_in": 600}
+        self.tokens: dict = {
+            "access_token": "opaque",
+            "id_token": self.id_token(),
+            "expires_in": 600,
+        }
         self.mocked_post.return_value.ok = True
         self.mocked_post.return_value.json.side_effect = lambda: self.tokens
         self.mocked_post.return_value.text = "{}"
+        # Mock provider keys.
+        patch = mock.patch("kinto.plugins.openid.views.jwt.PyJWKClient")
+        jwks_client = patch.start()
+        self.addCleanup(patch.stop)
+        jwks_client.return_value.get_signing_key_from_jwt.return_value = self.signing_key
+
+    def id_token(self, key=None, algorithm="RS256", **claims):
+        claims = {
+            "iss": "https://google-issuer issuer",
+            "aud": "123",
+            "sub": "me",
+            "exp": int(time.time()) + 60,
+            **claims,
+        }
+        return jwt.encode(claims, key or self.private_key, algorithm, headers={"kid": "key-1"})
 
     def trade(self):
-        self.app.get("/openid/google/token", params={"code": "abc", "state": "key"}, status=307)
+        return self.app.get(
+            "/openid/google/token", params={"code": "abc", "state": "key"}, status=307
+        )
 
     def login_token_ttl(self):
         hmac_secret = self.app.app.registry.settings["userid_hmac_secret"]
         key = login_token_cache_key(hmac_secret, "https://google-issuer", "123", "opaque")
         return self.app.app.registry.cache.ttl(key)
 
+
+class TokenViewLoginTokenTest(TokenViewTradeTest):
     def test_access_token_is_remembered_until_it_expires(self):
         self.trade()
         assert 590 < self.login_token_ttl() <= 600
 
     def test_verification_ttl_is_used_if_expires_in_is_missing_or_invalid(self):
-        for tokens in (
-            {"access_token": "opaque"},
-            {"access_token": "opaque", "expires_in": "soon"},
-        ):
+        for expires_in in (None, "soon"):
             self.app.app.registry.cache.set("openid:state:key", "http://ui/#tokens=", ttl=100)
-            self.tokens = tokens
+            self.tokens["expires_in"] = expires_in
+            if expires_in is None:
+                del self.tokens["expires_in"]
             self.trade()
             assert 86390 < self.login_token_ttl() <= 86400
 
@@ -705,6 +735,46 @@ class TokenViewLoginTokenTest(OpenIDWebTest):
             assert resp.json["user"]["id"].startswith("google:")
             resp = self.app.get("/", headers={"Authorization": f"{header_type} other"})
             assert "user" not in resp.json
+
+
+class TokenViewIDTokenTest(TokenViewTradeTest):
+    def test_valid_id_token_is_accepted(self):
+        self.tokens["id_token"] = self.id_token()
+        self.trade()
+        assert self.login_token_ttl() > 0
+
+    def test_missing_id_token_is_rejected(self):
+        for id_token in (None, ""):
+            self.app.app.registry.cache.set("openid:state:key", "http://ui/#tokens=", ttl=100)
+            self.tokens["id_token"] = id_token
+            if id_token is None:
+                del self.tokens["id_token"]
+            resp = self.trade()
+            location = urllib.parse.unquote_plus(resp.headers["Location"])
+            assert "error=invalid_token" in location
+            assert "error_description=Missing ID token (is 'openid' in scope?)" in location
+            assert self.login_token_ttl() < 0
+
+    def test_invalid_id_tokens_are_rejected(self):
+        other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        invalid_id_tokens = [
+            self.id_token(aud="other"),
+            self.id_token(aud=["123", "other"], azp="other"),
+            self.id_token(iss="https://other"),
+            self.id_token(exp=int(time.time()) - 60),
+            self.id_token(key=other_key),
+            self.id_token(key="t" * 32, algorithm="HS256"),
+            "not-a-jwt",
+        ]
+        for id_token in invalid_id_tokens:
+            self.app.app.registry.cache.set("openid:state:key", "http://ui/#tokens=", ttl=100)
+            self.tokens["id_token"] = id_token
+            resp = self.app.get(
+                "/openid/google/token", params={"code": "abc", "state": "key"}, status=307
+            )
+            location = urllib.parse.unquote_plus(resp.headers["Location"])
+            assert "error=invalid_token&error_description=Invalid ID token" in location
+            assert self.login_token_ttl() < 0
 
 
 class TokenViewErrorTest(OpenIDWebTest):

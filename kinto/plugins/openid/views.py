@@ -3,11 +3,12 @@ import urllib.parse
 from typing import Any
 
 import colander
+import jwt
 import requests
 from pyramid import httpexceptions
 from pyramid.settings import aslist
 
-from kinto.core import Service
+from kinto.core import Service, logger
 from kinto.core.cornice.validators import colander_validator
 from kinto.core.errors import ERRORS, raise_invalid
 from kinto.core.resource.schema import ErrorResponseSchema
@@ -269,6 +270,18 @@ def get_token(request: Request) -> None:
     except ValueError:
         tokens = None
     if resp.ok and isinstance(tokens, dict) and tokens.get("access_token"):
+        id_token = tokens.get("id_token")
+        error_description = None
+        if not id_token:
+            error_description = "Missing ID token (is 'openid' in scope?)"
+        elif not is_valid_id_token(id_token, oid_config, client_id):
+            error_description = "Invalid ID token"
+        if error_description:
+            logger.debug("%s from %s", error_description, issuer)
+            error_params = {"error": "invalid_token", "error_description": error_description}
+            redirect = callback + urllib.parse.urlencode(error_params)
+            raise httpexceptions.HTTPTemporaryRedirect(redirect)
+
         default_ttl = int(
             settings.get(
                 settings_prefix + "verification_ttl_seconds", DEFAULT_VERIFICATION_TTL_SECONDS
@@ -291,3 +304,21 @@ def get_token(request: Request) -> None:
     encoded_token = base64.b64encode(token_info)
     redirect = callback + urllib.parse.quote(encoded_token.decode("utf-8"))
     raise httpexceptions.HTTPTemporaryRedirect(redirect)
+
+
+def is_valid_id_token(id_token: str, oid_config: dict[str, Any], client_id: str) -> bool:
+    """Validate the ID token obtained from the token endpoint (OpenID Connect Core 3.1.3.7)."""
+    try:
+        jwks_client = jwt.PyJWKClient(oid_config["jwks_uri"])
+        signing_key = jwks_client.get_signing_key_from_jwt(id_token)
+        claims = jwt.decode(
+            id_token,
+            signing_key.key,
+            algorithms=[signing_key.algorithm_name],
+            issuer=oid_config["issuer"],
+            audience=str(client_id),
+        )
+    except (KeyError, jwt.PyJWTError) as e:
+        logger.debug("Invalid ID token (%s)", e)
+        return False
+    return str(claims.get("azp", client_id)) == str(client_id)
