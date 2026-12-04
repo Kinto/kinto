@@ -101,7 +101,7 @@ postgresql = [
 ]
 monitoring = [
     "newrelic",
-    "sentry-sdk[sqlalchemy]",
+    "sentry-sdk",
     "statsd",
     "werkzeug",
     "prometheus-client",
