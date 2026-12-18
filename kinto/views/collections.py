@@ -7,9 +7,15 @@ from kinto.schema_validation import JSONSchemaMapping, validate_from_bucket_sche
 from kinto.views import raise_404_if_invalid_id
 
 
+# RFC 9111 treats a larger max-age as 2**31 seconds.
+MAX_CACHE_EXPIRES = 2**31
+
+
 class CollectionSchema(resource.ResourceSchema):
     schema = JSONSchemaMapping(missing=colander.drop)
-    cache_expires = colander.SchemaNode(colander.Int(), missing=colander.drop)
+    cache_expires = colander.SchemaNode(
+        colander.Int(), validator=colander.Range(max=MAX_CACHE_EXPIRES), missing=colander.drop
+    )
 
 
 @resource.register(

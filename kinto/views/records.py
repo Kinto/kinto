@@ -9,6 +9,7 @@ from kinto.schema_validation import (
     validate_schema,
 )
 from kinto.views import object_exists_or_404, raise_404_if_invalid_id
+from kinto.views.collections import MAX_CACHE_EXPIRES
 
 
 _parent_path = "/buckets/{{bucket_id}}/collections/{{collection_id}}"
@@ -127,4 +128,4 @@ class Record(resource.Resource):
             cache_expires = max(int(cache_expires or -1), int(metadata_cache_expires))
 
         if cache_expires is not None:
-            response.cache_expires(seconds=int(cache_expires))
+            response.cache_expires(seconds=min(int(cache_expires), MAX_CACHE_EXPIRES))

@@ -99,6 +99,33 @@ class CollectionExpiresTest(BaseWebTest, unittest.TestCase):
             status=400,
         )
 
+    def test_cache_expires_must_not_overflow_the_expires_header(self):
+        self.app.put_json(
+            self.collection_url,
+            {"data": {"cache_expires": 10**20}},
+            headers=self.headers,
+            status=400,
+        )
+        self.app.put_json(
+            self.collection_url, {"data": {"cache_expires": 2**31}}, headers=self.headers
+        )
+        r = self.app.get(self.records_url)
+        self.assertIn("max-age=2147483648", r.headers["Cache-Control"])
+
+    def test_stored_cache_expires_above_the_maximum_is_capped(self):
+        storage = self.app.app.registry.storage
+        collection = storage.get(
+            resource_name="collection", parent_id="/buckets/blog", object_id="cached"
+        )
+        storage.update(
+            resource_name="collection",
+            parent_id="/buckets/blog",
+            object_id="cached",
+            obj={**collection, "cache_expires": 10**20},
+        )
+        r = self.app.get(self.records_url)
+        self.assertIn("max-age=2147483648", r.headers["Cache-Control"])
+
     def test_expires_and_cache_control_are_not_set_if_authenticated(self):
         r = self.app.get(self.records_url, headers=self.headers)
         self.assertNotIn("Expires", r.headers)
