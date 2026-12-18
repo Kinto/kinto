@@ -287,6 +287,14 @@ class BatchSchemaTest(unittest.TestCase):
             result["requests"][0]["headers"], {"Authorization": "me", "Accept": "*/*"}
         )
 
+    def test_defaults_body_with_non_mapping_request_body_is_invalid(self):
+        # Merging defaults into a non-mapping request body used to raise
+        # AttributeError instead of a validation error.
+        request = {"path": "/", "body": "not-a-mapping"}
+        defaults = {"body": {"json": "payload"}}
+        batch_payload = {"requests": [request], "defaults": defaults}
+        self.assertInvalid(batch_payload)
+
     def test_defaults_values_for_path_must_start_with_slash(self):
         request = {}
         defaults = {"path": "http://localhost"}
