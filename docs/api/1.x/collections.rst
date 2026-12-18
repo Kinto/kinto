@@ -11,7 +11,7 @@ A collection is a mapping with the following attributes:
     * ``id``: the collection object id
     * ``last_modified``: the timestamp of the last modification
     * ``schema``: (*optional*) a JSON schema to validate the collection records
-    * ``cache_expires``: (*optional*, in seconds) add client cache headers on   read-only requests.
+    * ``cache_expires``: (*optional*, in seconds, at most 2147483648) add client cache headers on   read-only requests.
       :ref:`More details...<collection-caching>`
     * and any field you might need
 * ``permissions``: the :term:`ACLs <ACL>` for the collection object
