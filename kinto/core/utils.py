@@ -102,13 +102,10 @@ def merge_dicts(a: dict, b: dict) -> None:
     :param dict a: the dict that will be altered with values of `b`.
     """
     for k, v in b.items():
-        if isinstance(v, dict) and isinstance(a.get(k, {}), dict):
-            merge_dicts(a.setdefault(k, {}), v)
-        else:
-            # Keep the existing value when it is not a dict (e.g. an
-            # invalid batch request body): merging into it would raise,
-            # and schema validation should report it instead.
-            a.setdefault(k, v)
+        is_vdict = isinstance(v, dict)
+        av = a.setdefault(k, {} if is_vdict else v)
+        if is_vdict and isinstance(av, dict):
+            merge_dicts(av, v)
 
 
 def recursive_update_dict(root: dict, changes: Any, ignores: tuple = ()) -> None:

@@ -288,8 +288,7 @@ class BatchSchemaTest(unittest.TestCase):
         )
 
     def test_defaults_body_with_non_mapping_request_body_is_invalid(self):
-        # Merging defaults into a non-mapping request body used to raise
-        # AttributeError instead of a validation error.
+        # See https://github.com/Kinto/kinto/pull/3853
         request = {"path": "/", "body": "not-a-mapping"}
         defaults = {"body": {"json": "payload"}}
         batch_payload = {"requests": [request], "defaults": defaults}
