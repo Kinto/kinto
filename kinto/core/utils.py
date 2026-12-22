@@ -102,10 +102,10 @@ def merge_dicts(a: dict, b: dict) -> None:
     :param dict a: the dict that will be altered with values of `b`.
     """
     for k, v in b.items():
-        if isinstance(v, dict):
-            merge_dicts(a.setdefault(k, {}), v)
-        else:
-            a.setdefault(k, v)
+        is_vdict = isinstance(v, dict)
+        av = a.setdefault(k, {} if is_vdict else v)
+        if is_vdict and isinstance(av, dict):
+            merge_dicts(av, v)
 
 
 def recursive_update_dict(root: dict, changes: Any, ignores: tuple = ()) -> None:
