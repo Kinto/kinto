@@ -299,6 +299,42 @@ class RecordsViewPatchTest(BaseWebTest, unittest.TestCase):
         self.record = resp.json["data"]
         self.record_url = self._record_url.format(self.record["id"])
 
+    def test_patch_returns_400_if_data_is_not_an_object_anymore(self):
+        for op in (
+            {"op": "remove", "path": "/data"},
+            {"op": "replace", "path": "/data", "value": 42},
+            {"op": "replace", "path": "/data", "value": ["a"]},
+            {"op": "move", "from": "/data", "path": "/permissions/read"},
+        ):
+            with self.subTest(op=op):
+                resp = self.app.patch_json(
+                    self.record_url, [op], headers=self.patch_headers, status=400
+                )
+                self.assertIn("data is not an object", resp.json["message"])
+
+    def test_patch_returns_400_if_permissions_are_invalid(self):
+        before = self.app.get(self.record_url, headers=self.headers).json["permissions"]
+        for op in (
+            {"op": "remove", "path": "/permissions"},
+            {"op": "replace", "path": "/permissions", "value": ["alice"]},
+            {"op": "replace", "path": "/permissions/read", "value": None},
+            {"op": "replace", "path": "/permissions/read", "value": 42},
+            {"op": "replace", "path": "/permissions/read", "value": "alice"},
+            {"op": "replace", "path": "/permissions/read", "value": [{"id": "alice"}]},
+        ):
+            with self.subTest(op=op):
+                self.app.patch_json(self.record_url, [op], headers=self.patch_headers, status=400)
+                resp = self.app.get(self.record_url, headers=self.headers)
+                self.assertEqual(
+                    {k: sorted(v) for k, v in resp.json["permissions"].items()},
+                    {k: sorted(v) for k, v in before.items()},
+                )
+
+    def test_patch_replace_principals_with_a_list(self):
+        json = [{"op": "replace", "path": "/permissions/read", "value": ["me"]}]
+        resp = self.app.patch_json(self.record_url, json, headers=self.patch_headers, status=200)
+        self.assertEqual(resp.json["permissions"]["read"], ["me"])
+
     def test_patch_add_permissions(self):
         json = [{"op": "add", "path": "/permissions/read/me", "value": "me"}]
         resp = self.app.patch_json(self.record_url, json, headers=self.patch_headers, status=200)
