@@ -525,3 +525,46 @@ class CreateUserTest(unittest.TestCase):
         with mock.patch("kinto.plugins.accounts.scripts.input", side_effect=EOFError):
             code = scripts.create_user({"registry": self.registry})
             assert code == 53
+
+
+class AccountCheckRequestCacheTest(unittest.TestCase):
+    def setUp(self):
+        self.request = mock.MagicMock()
+        self.request.bound_data = {}
+        self.request.registry.settings = {
+            "userid_hmac_secret": "secret",
+            "account_cache_ttl_seconds": "30",
+        }
+        self.request.registry.cache.get.return_value = None
+        self.request.registry.storage.get.return_value = {"password": "hashed-password"}
+
+    def test_wrong_password_only_checks_bcrypt_once_per_request(self):
+        from kinto.plugins.accounts.authentication import account_check
+
+        with mock.patch(
+            "kinto.plugins.accounts.authentication.bcrypt.checkpw", return_value=False
+        ) as checkpw:
+            assert account_check("ethan", "wrong", self.request) is None
+            assert account_check("ethan", "wrong", self.request) is None
+            assert checkpw.call_count == 1
+            assert self.request.registry.storage.get.call_count == 1
+
+    def test_missing_account_only_queries_storage_once_per_request(self):
+        from kinto.core.storage import exceptions as storage_exceptions
+        from kinto.plugins.accounts.authentication import account_check
+
+        self.request.registry.storage.get.side_effect = storage_exceptions.ObjectNotFoundError()
+        assert account_check("missing", "wrong", self.request) is None
+        assert account_check("missing", "wrong", self.request) is None
+        assert self.request.registry.storage.get.call_count == 1
+
+    def test_different_password_in_same_request_is_checked_separately(self):
+        from kinto.plugins.accounts.authentication import account_check
+
+        with mock.patch(
+            "kinto.plugins.accounts.authentication.bcrypt.checkpw", side_effect=[False, True]
+        ) as checkpw:
+            assert account_check("ethan", "wrong", self.request) is None
+            assert account_check("ethan", "right", self.request) is True
+            assert account_check("ethan", "right", self.request) is True
+            assert checkpw.call_count == 2
