@@ -196,3 +196,7 @@ class PermissionInheritanceTest(unittest.TestCase):
         attachment = "/buckets/bid/collections/cid/records/rid/attachment"
         permissions = _inherited_permissions(attachment, "read")
         self.assertIn(("/buckets/bid/collections/cid/records/rid", "read"), permissions)
+
+    def test_inherited_permissions_for_unknown_permission(self):
+        self.assertEqual(_inherited_permissions(self.collection_uri, "unknown"), [])
+        self.assertEqual(_inherited_permissions(self.bucket_uri, "record:create"), [])

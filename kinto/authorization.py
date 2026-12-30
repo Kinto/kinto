@@ -112,7 +112,9 @@ def _inherited_permissions(object_uri, permission):
     # When requesting permissions for a single object, we check if they are any
     # specific inherited permissions for the attributes.
     attributes_permission = f"{permission}:attributes" if not plural else permission
-    inherited_perms = object_perms_tree.get(attributes_permission, object_perms_tree[permission])
+    inherited_perms = object_perms_tree.get(attributes_permission)
+    if inherited_perms is None:
+        inherited_perms = object_perms_tree.get(permission, {})
 
     granters = set()
     for related_resource_name, implicit_permissions in inherited_perms.items():
