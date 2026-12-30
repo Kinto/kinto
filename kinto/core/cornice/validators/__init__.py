@@ -56,11 +56,12 @@ def extract_cstruct(request):
     :returns: A mapping containing most request attributes.
     :rtype: dict
     """
-    is_json = re.match("^application/(.*?)json$", str(request.content_type))
+    content_type = str(request.content_type).lower() if request.content_type else ""
+    is_json = re.match("^application/(.*?)json$", content_type)
 
-    if request.content_type in ("application/x-www-form-urlencoded", "multipart/form-data"):
+    if content_type in ("application/x-www-form-urlencoded", "multipart/form-data"):
         body = request.POST.mixed()
-    elif request.content_type and not is_json:
+    elif content_type and not is_json:
         body = request.body
     else:
         if request.body:
