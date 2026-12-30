@@ -205,6 +205,19 @@ class PrometheusDisabledMetricsTest(PrometheusWebTest):
         self.assertNotIn("TYPE kintoprod_price summary", resp.text)
         self.assertNotIn("TYPE kintoprod_func_latency histogram", resp.text)
 
+    def test_disabled_metrics_normalized_and_prefix_only_removed_once(self):
+        service = prometheus.PrometheusService(
+            prefix="kinto",
+            disabled_metrics=["func.latency", "kinto-bar", "kinto_kinto_dup"],
+        )
+        self.assertEqual(service.disabled_metrics, ["func_latency", "bar", "kinto_dup"])
+        service.observe("func.latency", 1.0)
+        service.count("kinto_dup")
+
+        resp = self.app.get("/__metrics__")
+        self.assertNotIn("kinto_func_latency", resp.text)
+        self.assertNotIn("kinto_kinto_dup", resp.text)
+
 
 @skip_if_no_prometheus
 class PrometheusCustomTest(PrometheusWebTest):

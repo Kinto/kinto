@@ -132,7 +132,9 @@ class PrometheusService:
             # (eg. `remote-settings` -> `remotesettings_`, `kinto_` -> `kinto_`)
             prefix_clean = _fix_metric_name(prefix).replace("_", "") + "_"
         self.prefix = prefix_clean.lower()
-        self.disabled_metrics = [m.replace(self.prefix, "") for m in disabled_metrics]
+        self.disabled_metrics = [
+            _fix_metric_name(m).removeprefix(self.prefix) for m in disabled_metrics
+        ]
         self.histogram_buckets = histogram_buckets
 
     def timer(self, key: str, value: Any = None, labels: list = []) -> Any:
