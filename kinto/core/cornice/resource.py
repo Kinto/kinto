@@ -81,21 +81,25 @@ def add_resource(klass, depth=2, **kw):
     ):
         raise ValueError("You use either paths or route names, not both")
 
+    prefixes = [""] if ("path" in kw or "pyramid_route" in kw) else []
+
     if "collection_path" in kw:
-        if kw["collection_path"] == kw["path"]:
+        if kw["collection_path"] == kw.get("path"):
             msg = "Warning: collection_path and path are not distinct."
             warnings.warn(msg)
 
-        prefixes = ("", "collection_")
-    else:
-        prefixes = ("",)
+        prefixes.append("collection_")
 
     if "collection_pyramid_route" in kw:
-        if kw["collection_pyramid_route"] == kw["pyramid_route"]:
+        if kw["collection_pyramid_route"] == kw.get("pyramid_route"):
             msg = "Warning: collection_pyramid_route and pyramid_route are not distinct."
             warnings.warn(msg)
 
-        prefixes = ("", "collection_")
+        if "collection_" not in prefixes:
+            prefixes.append("collection_")
+
+    if not prefixes:
+        prefixes = [""]
 
     for prefix in prefixes:
         # get clean view arguments
