@@ -37,7 +37,7 @@ class StatsDService:
         if labels:
             # [("method", "get")] -> "method.get"
             key = f"{key}." + ".".join(f"{label[0]}.{sanitize(label[1])}" for label in labels)
-        if value:
+        if value is not None:
             value = timedelta(seconds=value)
             return self._client.timing(key, value)
         return self._client.timer(key)
