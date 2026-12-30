@@ -532,7 +532,13 @@ def view_lookup_registry(registry, uri: str) -> tuple:
 
 def instance_uri(request, resource_name, **params) -> str:
     """Return the URI for the given resource."""
-    return strip_uri_prefix(request.route_path(f"{resource_name}-object", **params))
+    path = request.route_path(f"{resource_name}-object", **params)
+    script_name = getattr(request, "script_name", "")
+    if isinstance(script_name, str) and script_name:
+        prefix = script_name.rstrip("/")
+        if prefix and (path == prefix or path.startswith(prefix + "/")):
+            path = path[len(prefix) :]
+    return strip_uri_prefix(path)
 
 
 def apply_json_patch(obj: Any, ops: Any) -> dict:
