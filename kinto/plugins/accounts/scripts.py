@@ -34,7 +34,7 @@ def create_user(
         if username is None:
             username = input("Username: ")
         while not validator.match(username):
-            print("{} is not a valid username.")
+            print(f"{username} is not a valid username.")
             print(f"Username should match {validator.regexp}, please try again.")
             username = input("Username: ")
 

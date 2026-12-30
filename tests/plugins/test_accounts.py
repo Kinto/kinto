@@ -494,7 +494,9 @@ class CreateUserTest(unittest.TestCase):
                 "kinto.plugins.accounts.scripts.getpass.getpass",
                 side_effect=["password", "p4ssw0rd", "password", "password"],
             ):
-                code = scripts.create_user({"registry": self.registry}, None, None)
+                with mock.patch("builtins.print") as mocked_print:
+                    code = scripts.create_user({"registry": self.registry}, None, None)
+                mocked_print.assert_any_call("&zert is not a valid username.")
                 assert self.registry.storage.update.call_count == 1
                 self.registry.permission.add_principal_to_ace.assert_called_with(
                     "/accounts/username", "write", "account:username"
