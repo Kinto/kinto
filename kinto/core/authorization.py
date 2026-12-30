@@ -81,7 +81,7 @@ class AuthorizationPolicy:
         # allowed to read the parent, then view is permitted (will raise 404
         # later anyway). See Kinto/kinto#918
         is_object_unknown = not context.on_plural_endpoint and context.current_object is None
-        if context.required_permission == "write" and is_object_unknown:
+        if not allowed and context.required_permission == "write" and is_object_unknown:
             bound_perms = self._get_bound_permissions(parent_uri, "read")
             allowed = context.check_permission(principals, bound_perms)
 
