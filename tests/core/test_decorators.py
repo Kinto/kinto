@@ -4,7 +4,7 @@ import pytest
 from pyramid.httpexceptions import HTTPOk
 from pyramid.response import Response
 
-from kinto.core.decorators import cache_forever
+from kinto.core.decorators import cache_forever, deprecate_kwargs
 
 
 # Tests rely on module-level cached state from cache_forever decorator;
@@ -68,3 +68,21 @@ def test_should_not_cache_responses():
 
     with pytest.raises(ValueError):
         demo3(request)
+
+
+def test_deprecate_kwargs_maps_old_to_new():
+    @deprecate_kwargs({"old": "new"})
+    def func(new=None):
+        return new
+
+    with pytest.warns(DeprecationWarning, match="'old' is deprecated, use 'new'"):
+        assert func(old="value") == "value"
+
+
+def test_deprecate_kwargs_preserves_explicit_new_param():
+    @deprecate_kwargs({"old": "new"})
+    def func(new=None):
+        return new
+
+    with pytest.warns(DeprecationWarning, match="'old' is deprecated, use 'new'"):
+        assert func(old="deprecated_val", new="explicit_val") == "explicit_val"

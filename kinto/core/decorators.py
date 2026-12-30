@@ -68,7 +68,9 @@ def deprecate_kwargs(deprecated: dict) -> Callable:
                 if old_param in kwargs:
                     message = f"{func.__qualname__} parameter {old_param!r} is deprecated, use {new_param!r} instead"
                     warnings.warn(message, DeprecationWarning)
-                    new_kwargs[new_param] = new_kwargs.pop(old_param)
+                    value = new_kwargs.pop(old_param)
+                    if new_param not in kwargs:
+                        new_kwargs[new_param] = value
 
             return func(*args, **new_kwargs)
 
