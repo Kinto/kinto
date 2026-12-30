@@ -58,7 +58,7 @@ def cornice_enable_openapi_view(
     config.registry.settings["cornice_swagger.spec_kwargs"] = kwargs
     config.add_route("cornice_swagger.open_api_path", api_path, factory=route_factory)
     config.add_view(
-        "cornice_swagger.views.open_api_json_view",
+        "kinto.core.cornice_swagger.views.open_api_json_view",
         renderer="json",
         permission=permission,
         route_name="cornice_swagger.open_api_path",
@@ -86,7 +86,7 @@ def cornice_enable_openapi_explorer(
     """
     config.add_route("cornice_swagger.api_explorer_path", api_explorer_path, factory=route_factory)
     config.add_view(
-        "cornice_swagger.views.swagger_ui_template_view",
+        "kinto.core.cornice_swagger.views.swagger_ui_template_view",
         permission=permission,
         route_name="cornice_swagger.api_explorer_path",
     )
