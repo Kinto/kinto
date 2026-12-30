@@ -87,6 +87,20 @@ class MemoryCacheTest(CacheTest, unittest.TestCase):
         self.cache.max_size_bytes = before
         assert self.cache.get("foobar") == "tata"
 
+    def test_delete_missing_key_does_not_decrease_quota(self):
+        assert self.cache._quota == 0
+        assert self.cache.delete("missing") is None
+        assert self.cache._quota == 0
+
+    def test_overwrite_existing_key_updates_quota(self):
+        self.cache.set("foobar", "first", 42)
+        first_quota = self.cache._quota
+        self.cache.set("foobar", "second", 42)
+        assert self.cache._quota == memory_backend.size_of("foobar", "second")
+        assert self.cache._quota != first_quota + memory_backend.size_of("foobar", "second")
+        self.cache.delete("foobar")
+        assert self.cache._quota == 0
+
 
 @pytest.mark.xdist_group("memcached")
 @skip_if_no_memcached
