@@ -38,7 +38,10 @@ def includeme(config: Configurator) -> None:
 
     # Setup redirect without trailing slash.
     def admin_redirect_view(request: Request) -> None:
-        raise HTTPTemporaryRedirect(request.path + "/")
+        location = request.path + "/"
+        if request.query_string:
+            location = f"{location}?{request.query_string}"
+        raise HTTPTemporaryRedirect(location)
 
     config.add_route("admin_redirect", "/admin")
     config.add_view(admin_redirect_view, route_name="admin_redirect")

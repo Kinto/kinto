@@ -66,6 +66,10 @@ class AdminViewTest(BaseWebTest, unittest.TestCase):
         resp = self.app.get("/admin", status=307)
         self.assertTrue(resp.headers["location"].endswith("/admin/"))
 
+    def test_admin_redirect_preserves_query_string(self):
+        resp = self.app.get("/admin?foo=bar&baz=1", status=307)
+        self.assertTrue(resp.headers["location"].endswith("/admin/?foo=bar&baz=1"))
+
     def test_admin_has_csp_header(self):
         resp = self.app.get("/admin/")
         assert "default-src 'self'" in resp.headers["Content-Security-Policy"]
