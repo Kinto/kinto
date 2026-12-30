@@ -44,7 +44,7 @@ class OpenIDConnectPolicy(base_auth.CallbackAuthenticationPolicy):
         except ValueError:
             return None
 
-        if authmeth.lower() != self.header_type.lower():
+        if authmeth.lower() != self.header_type.lower() or not access_token.strip():
             return None
 
         # Check cache if this token was already verified for these provider settings.
