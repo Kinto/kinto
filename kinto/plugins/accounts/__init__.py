@@ -3,6 +3,7 @@ import sys
 
 from pyramid.config import Configurator
 from pyramid.exceptions import ConfigurationError
+from pyramid.settings import aslist
 
 from kinto.authorization import PERMISSIONS_INHERITANCE_TREE
 
@@ -63,7 +64,7 @@ def includeme(config: Configurator) -> None:
         raise ConfigurationError(error_msg)
 
     # Add some safety to avoid weird behaviour with basicauth default policy.
-    auth_policies = settings["multiauth.policies"]
+    auth_policies = aslist(settings["multiauth.policies"])
     if "basicauth" in auth_policies and policy in auth_policies:
         if auth_policies.index("basicauth") < auth_policies.index(policy):
             error_msg = (
