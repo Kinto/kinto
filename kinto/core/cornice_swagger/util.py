@@ -37,6 +37,8 @@ def merge_dicts(base, changes):
     """
     for k, v in changes.items():
         if isinstance(v, dict):
-            merge_dicts(base.setdefault(k, {}), v)
+            target = base.setdefault(k, {})
+            if isinstance(target, dict):
+                merge_dicts(target, v)
         else:
             base.setdefault(k, v)
