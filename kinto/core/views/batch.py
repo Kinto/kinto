@@ -136,7 +136,8 @@ def post_batch(request) -> dict | None:
         request.errors.add("body", "requests", error_msg)
         return
 
-    if any([batch.path in req["path"] for req in requests]):
+    batch_paths = {batch.path, request.path.rstrip("/")}
+    if any(req["path"].partition("?")[0].rstrip("/") in batch_paths for req in requests):
         error_msg = f"Recursive call on {batch.path} endpoint is forbidden."
         request.errors.add("body", "requests", error_msg)
         return
