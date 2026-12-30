@@ -49,7 +49,11 @@ class UnicityError(IntegrityError):
 
     """
 
-    def __init__(self, field: str, *args, **kwargs):
+    def __init__(
+        self, field: str, original: Any = None, message: str | None = None, *args, **kwargs
+    ):
         self.field = field
         self.msg = f"{field} is not unique"
-        super().__init__(*args, **kwargs)
+        if message is None:
+            message = self.msg
+        super().__init__(original=original, message=message, *args, **kwargs)
