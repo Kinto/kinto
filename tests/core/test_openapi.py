@@ -58,3 +58,15 @@ class OpenAPITest(BaseWebTest, unittest.TestCase):
         self.assertEqual(
             self.api_doc["paths"]["/mushrooms/{id}"]["get"]["operationId"], "get_mushroom"
         )
+
+    def test_default_security_unmatched_method(self):
+        empty_service = mock.MagicMock(definitions=[])
+        unmatched_service = mock.MagicMock(
+            definitions=[("GET", None, {"permission": "__no_permission_required__"})]
+        )
+        expected = [
+            {name: list(roles)} for name, roles in self.generator.security_roles.items()
+        ]
+        self.assertEqual(self.generator.default_security(empty_service, "GET"), expected)
+        self.assertEqual(self.generator.default_security(unmatched_service, "POST"), expected)
+        self.assertEqual(self.generator.default_security(unmatched_service, "GET"), [])

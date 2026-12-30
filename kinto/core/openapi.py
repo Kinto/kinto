@@ -107,9 +107,10 @@ class OpenAPI(CorniceSwagger):
         definitions = service.definitions
 
         # Get method view arguments
-        for definition in definitions:  # pragma: no branch
-            met, view, args = definition
+        args = {}
+        for met, _view, view_args in definitions:
             if met == method:
+                args = view_args
                 break
 
         if args.get("permission") == "__no_permission_required__":
