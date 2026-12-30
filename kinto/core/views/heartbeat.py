@@ -47,16 +47,20 @@ def get_heartbeat(request) -> dict:
     # Start executing heartbeats concurrently.
     heartbeats = request.registry.heartbeats
     pool = ThreadPoolExecutor(max_workers=max(1, len(heartbeats.keys())))
-    futures: list[Future] = []
-    future_names: dict = {}
-    for name, func in heartbeats.items():
-        future = pool.submit(heartbeat_check, name, func)
-        future_names[future] = name  # For logging purposes.
-        futures.append(future)
+    try:
+        futures: list[Future] = []
+        future_names: dict = {}
+        for name, func in heartbeats.items():
+            future = pool.submit(heartbeat_check, name, func)
+            future_names[future] = name  # For logging purposes.
+            futures.append(future)
 
-    # Wait for the results, with timeout.
-    seconds = float(request.registry.settings["heartbeat_timeout_seconds"])
-    done, not_done = wait(futures, timeout=seconds)
+        # Wait for the results, with timeout.
+        seconds = float(request.registry.settings["heartbeat_timeout_seconds"])
+        done, not_done = wait(futures, timeout=seconds)
+    finally:
+        # Avoid blocking on timed-out checks while releasing worker threads.
+        pool.shutdown(wait=False, cancel_futures=True)
 
     # A heartbeat is supposed to return True or False, and never raise.
     # Just in case, go though results to spot any potential exception.
