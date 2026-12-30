@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest import mock
 
 import pytest
@@ -36,6 +37,26 @@ class StatsdClientTest(unittest.TestCase):
         with mock.patch.object(self.client, "_client") as mocked_client:
             self.client.observe("size", 3.14)
             mocked_client.gauge.assert_called_with("size", 3.14)
+
+    def test_timer_without_value_returns_context_manager(self):
+        with mock.patch.object(self.client, "_client") as mocked_client:
+            self.client.timer("request.time")
+            mocked_client.timer.assert_called_with("request.time")
+            mocked_client.timing.assert_not_called()
+
+    def test_timer_with_zero_value_records_timing(self):
+        with mock.patch.object(self.client, "_client") as mocked_client:
+            self.client.timer("request.time", value=0)
+            mocked_client.timing.assert_called_with("request.time", timedelta(seconds=0))
+            mocked_client.timer.assert_not_called()
+
+    def test_timer_with_float_zero_and_labels_records_timing(self):
+        with mock.patch.object(self.client, "_client") as mocked_client:
+            self.client.timer("request.time", value=0.0, labels=[("method", "get:all")])
+            mocked_client.timing.assert_called_with(
+                "request.time.method.getall", timedelta(seconds=0.0)
+            )
+            mocked_client.timer.assert_not_called()
 
     def test_count_increments_the_counter_for_key(self):
         with mock.patch.object(self.client, "_client") as mocked_client:
