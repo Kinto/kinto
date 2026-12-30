@@ -864,6 +864,8 @@ class Storage(StorageBase, MigratorMixin):
             DELETE FROM objects o
             USING to_delete d
             WHERE o.id = d.id
+              AND o.parent_id = :parent_id
+              AND o.resource_name = :resource_name
             RETURNING 1;
         """
 
