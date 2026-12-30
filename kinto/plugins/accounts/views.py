@@ -19,7 +19,7 @@ def _extract_posted_body_id(request: Request) -> str:
     try:
         # Anonymous creation with POST.
         return request.json["data"]["id"]
-    except (ValueError, KeyError):
+    except (ValueError, KeyError, TypeError):
         # Bad POST data.
         if request.method.lower() == "post":
             error_details = {"name": "data.id", "description": "data.id in body: Required"}
