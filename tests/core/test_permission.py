@@ -48,6 +48,42 @@ class MemoryPermissionTest(PermissionTest, unittest.TestCase):
     def test_ping_logs_error_if_unavailable(self):
         pass
 
+    def test_delete_object_permissions_overlapping_patterns(self):
+        self.permission.add_principal_to_ace("/buckets/a", "read", "alice")
+        self.permission.add_principal_to_ace("/buckets/a/collections/c", "read", "alice")
+        self.permission.delete_object_permissions("/buckets/a", "/buckets/*")
+        self.assertEqual(
+            self.permission.get_object_permission_principals("/buckets/a", "read"),
+            set(),
+        )
+        self.assertEqual(
+            self.permission.get_object_permission_principals("/buckets/a/collections/c", "read"),
+            set(),
+        )
+
+    def test_delete_object_permissions_ignores_user_principals(self):
+        self.permission.add_user_principal("/buckets/a", "admins")
+        self.permission.add_principal_to_ace("/buckets/a", "read", "alice")
+        self.permission.delete_object_permissions("/buckets/a")
+        self.assertEqual(self.permission.get_user_principals("/buckets/a"), {"admins"})
+        self.assertEqual(
+            self.permission.get_object_permission_principals("/buckets/a", "read"),
+            set(),
+        )
+
+    def test_delete_object_permissions_escapes_regex_metacharacters(self):
+        self.permission.add_principal_to_ace("/buckets/a.b", "read", "alice")
+        self.permission.add_principal_to_ace("/buckets/axb", "read", "bob")
+        self.permission.delete_object_permissions("/buckets/a.b")
+        self.assertEqual(
+            self.permission.get_object_permission_principals("/buckets/a.b", "read"),
+            set(),
+        )
+        self.assertEqual(
+            self.permission.get_object_permission_principals("/buckets/axb", "read"),
+            {"bob"},
+        )
+
 
 @pytest.mark.xdist_group("postgres")
 @skip_if_no_postgresql
