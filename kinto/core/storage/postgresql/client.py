@@ -6,6 +6,7 @@ from collections.abc import Callable, Generator
 from typing import Any
 
 import transaction as zope_transaction
+from pyramid.settings import asbool
 
 from kinto.core.storage import exceptions
 from kinto.core.utils import sqlalchemy
@@ -134,8 +135,8 @@ def create_from_config(
     # Custom Kinto settings, unsupported by SQLAlchemy.
     blacklist = [prefix + setting for setting in BLACKLISTED_SETTINGS]
     filtered_settings = {k: v for k, v in settings.items() if k not in blacklist}
-    transaction_per_request = with_transaction and filtered_settings.pop(
-        "transaction_per_request", False
+    transaction_per_request = with_transaction and asbool(
+        filtered_settings.pop("transaction_per_request", False)
     )
     url = sqlalchemy.engine.make_url(filtered_settings[prefix + "url"])
     if url.drivername == "postgresql":
