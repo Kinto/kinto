@@ -188,6 +188,9 @@ def get_snapshot(request: Request) -> dict[str, list[KintoObject]]:
             # Record was created after the timestamp, skip it.
             continue
         history_entry = most_recent_entry[rid]
-        result_records.append(history_entry["target"]["data"])
+        data = history_entry["target"]["data"]
+        if data.get("deleted"):
+            continue
+        result_records.append(data)
 
     return {"data": sorted(result_records, key=lambda r: r["last_modified"], reverse=True)}
