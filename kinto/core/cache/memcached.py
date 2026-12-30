@@ -87,19 +87,23 @@ class Cache(CacheBase):
 
     @wrap_memcached_error
     def expire(self, key: str, ttl: float) -> None:
-        if ttl == 0:
+        if ttl <= 0:
             self.delete(key)
         else:
             # We can't use touch here because we need to update the TTL value in the record.
-            value = self.get(key)
-            self.set(key, value, ttl)
+            value, existing_ttl = self._get(key)
+            if existing_ttl:
+                self.set(key, value, ttl)
 
     @wrap_memcached_error
     def set(self, key: str, value: Any, ttl: float) -> None:
         if isinstance(value, bytes):
             raise TypeError("a string-like object is required, not 'bytes'")
+        if ttl <= 0:
+            self._client.delete(self.prefix + key)
+            return
         value = json.dumps({"value": value, "ttl": ceil(time() + ttl)})
-        self._client.set(self.prefix + key, value, int(ttl))
+        self._client.set(self.prefix + key, value, ceil(ttl))
 
     @wrap_memcached_error
     def delete(self, key: str) -> Any:

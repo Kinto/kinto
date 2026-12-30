@@ -87,6 +87,20 @@ class MemoryCacheTest(CacheTest, unittest.TestCase):
         self.cache.max_size_bytes = before
         assert self.cache.get("foobar") == "tata"
 
+    def test_delete_missing_key_does_not_decrease_quota(self):
+        assert self.cache._quota == 0
+        assert self.cache.delete("missing") is None
+        assert self.cache._quota == 0
+
+    def test_overwrite_existing_key_updates_quota(self):
+        self.cache.set("foobar", "first", 42)
+        first_quota = self.cache._quota
+        self.cache.set("foobar", "second", 42)
+        assert self.cache._quota == memory_backend.size_of("foobar", "second")
+        assert self.cache._quota != first_quota + memory_backend.size_of("foobar", "second")
+        self.cache.delete("foobar")
+        assert self.cache._quota == 0
+
 
 @pytest.mark.xdist_group("memcached")
 @skip_if_no_memcached
@@ -112,6 +126,26 @@ class MemcachedCacheTest(CacheTest, unittest.TestCase):
         time.sleep(1.1)
         retrieved = self.cache.get("foobar")
         self.assertIsNone(retrieved)
+
+    def test_expire_does_not_create_missing_key(self):
+        self.cache.expire("missing", 42)
+        self.assertLess(self.cache.ttl("missing"), 0)
+        self.assertIsNone(self.cache.get("missing"))
+
+    def test_expire_with_negative_ttl_deletes_key(self):
+        self.cache.set("foobar", "toto", 42)
+        self.cache.expire("foobar", -1)
+        self.assertIsNone(self.cache.get("foobar"))
+
+    def test_set_with_non_positive_ttl_deletes_key(self):
+        self.cache.set("foobar", "toto", 42)
+        self.cache.set("foobar", "tata", 0)
+        self.assertIsNone(self.cache.get("foobar"))
+
+    def test_set_with_subsecond_ttl_uses_nonzero_expiry(self):
+        with mock.patch.object(self.cache._client, "set") as mock_set:
+            self.cache.set("foobar", "toto", 0.5)
+        self.assertEqual(mock_set.call_args[0][2], 1)
 
 
 @pytest.mark.xdist_group("redis")
