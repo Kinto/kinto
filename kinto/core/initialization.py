@@ -233,7 +233,8 @@ def _end_of_life_tween_factory(
             return handler(request)
 
         eos_date = dateparser.parse(eos_date)
-        if eos_date > datetime.now():
+        now = datetime.now(tz=eos_date.tzinfo) if eos_date.tzinfo is not None else datetime.now()
+        if eos_date > now:
             code = "soft-eol"
             request.response = handler(request)
         else:
