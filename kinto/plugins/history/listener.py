@@ -186,7 +186,7 @@ def on_resource_changed(event: ResourceChanged) -> None:
         # object, they also loose the permission on the history entry.
         # See https://github.com/Kinto/kinto/issues/893
         if not asbool(settings["explicit_permissions"]):
-            return
+            continue
 
         # The read permission on the newly created history entry is the union
         # of the object permissions with the one from bucket and collection.
