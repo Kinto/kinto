@@ -540,7 +540,7 @@ def extract_object_set(
         filtered_deleted = len([r for r in sorted_ if r.get(deleted_field) is True])
         total_objects -= filtered_deleted
 
-    if limit:
+    if limit is not None:
         sorted_ = list(sorted_)[:limit]
 
     return sorted_, total_objects
