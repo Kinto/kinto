@@ -83,7 +83,7 @@ def validate_schema(data, schema, id_field, ignore_fields=None):
     except ValidationError as e:
         if e.path:
             field = e.path[-1]
-        elif e.validator_value:
+        elif isinstance(e.validator_value, list) and e.validator_value:
             field = e.validator_value[-1]
         else:
             field = e.schema_path[-1]

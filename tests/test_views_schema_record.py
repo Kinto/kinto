@@ -112,6 +112,32 @@ class RecordsValidationTest(BaseWebTestWithSchema, unittest.TestCase):
     def test_validate_schema(self):
         validate_schema(VALID_RECORD, SCHEMA, id_field="id")
 
+    def test_validate_schema_field_on_non_list_validator_value(self):
+        from jsonschema import ValidationError
+
+        cases = [
+            ({}, {"type": "object", "minProperties": 1}, "minProperties"),
+            ({"a": 1, "b": 2}, {"type": "object", "maxProperties": 1}, "maxProperties"),
+            ({"a": 1}, {"type": "object", "dependentRequired": {"a": ["b"]}}, "dependentRequired"),
+            (
+                {"a": 1},
+                {
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "type": "object",
+                    "dependencies": {"a": ["b"]},
+                },
+                "dependencies",
+            ),
+        ]
+        for data, schema, expected_field in cases:
+            with self.assertRaises(ValidationError) as ctx:
+                validate_schema(data, schema, id_field="id")
+            self.assertEqual(ctx.exception.field, expected_field)
+
+        with self.assertRaises(ValidationError) as ctx:
+            validate_schema({}, {"type": "object", "required": ["title"]}, id_field="id")
+        self.assertEqual(ctx.exception.field, "title")
+
     def test_empty_record_can_be_validated(self):
         self.app.post_json(RECORDS_URL, {"data": {}}, headers=self.headers, status=400)
 
