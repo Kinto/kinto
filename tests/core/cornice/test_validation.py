@@ -424,3 +424,9 @@ class TestExtractedJSONValueTypes(unittest.TestCase):
         self.assertEqual(type(data["body"]["foo"]), str)
         self.assertEqual(type(data["body"]["currency"]), str)
         self.assertEqual(data["body"]["currency"], "€")
+
+    def test_extracted_json_case_insensitive_content_type(self):
+        body = b'{"foo": "bar"}'
+        request = Request.blank("/", body=body, content_type="Application/JSON")
+        data = extract_cstruct(request)
+        self.assertEqual(data["body"], {"foo": "bar"})
