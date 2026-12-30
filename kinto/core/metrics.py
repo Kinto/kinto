@@ -72,7 +72,7 @@ def watch_execution_time(
         method = getattr(obj, name)
         is_method = isinstance(method, types.MethodType)
         if not name.startswith("_") and is_method:
-            metric_name = f"{prefix}.{classname}.seconds"
+            metric_name = f"{prefix}.{classname}.seconds" if prefix else f"{classname}.seconds"
             labels = [("method", name)]
             decorated_method = metrics_service.timer(metric_name, labels=labels)(method)
             setattr(obj, name, decorated_method)
@@ -86,7 +86,7 @@ def listener_with_timer(config: Configurator, key: str, func: Callable) -> Calla
     """
 
     def wrapped(*args: Any, **kwargs: Any) -> Any:
-        metrics_service = cast(Registry, config.registry).metrics
+        metrics_service = getattr(cast(Registry, config.registry), "metrics", None)
         if not metrics_service:
             # This only happens if `kinto.core.initialization.setup_metrics` is
             # not listed in the `initialization_sequence` setting.
