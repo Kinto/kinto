@@ -91,7 +91,10 @@ def _generate_marshmallow_validator(location):
             pass
 
         validator(request, RequestSchema, deserializer, **kwargs)
-        request.validated = request.validated.get(location, {})
+        validated_location = request.validated.get(location, {})
+        request.validated.update(validated_location)
+        if location not in validated_location:
+            request.validated.pop(location, None)
 
     return _validator
 
