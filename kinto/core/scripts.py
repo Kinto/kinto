@@ -33,6 +33,9 @@ def migrate(env: dict[str, Any], dry_run: bool = False) -> None:
                 getattr(registry, backend).initialize_schema(dry_run=dry_run)
 
     for name, migration in registry.getUtilitiesFor(IMigratable):
+        if readonly_mode:
+            logger.error("Cannot migrate plugin %r while in readonly mode.", name)
+            continue
         if not isinstance(migration, PostgreSQLPluginMigration):
             logger.warning("Migration has specific type %r for plugin %r.", type(migration), name)
         if not isinstance(registry.storage, PostgreSQLStorage):
