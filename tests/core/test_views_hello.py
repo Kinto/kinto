@@ -93,6 +93,24 @@ class HelloViewTest(BaseWebTest, unittest.TestCase):
         else:
             os.environ["KINTO_INI"] = before
 
+    def test_string_false_readonly_does_not_set_cache_headers(self):
+        with mock.patch.dict(
+            self.app.app.registry.settings,
+            [("readonly", "false"), ("root_cache_expires_seconds", 300)],
+        ):
+            response = self.app.get("/")
+        self.assertNotIn("Cache-Control", response.headers)
+        self.assertNotIn("Expires", response.headers)
+
+    def test_string_true_readonly_sets_cache_headers(self):
+        with mock.patch.dict(
+            self.app.app.registry.settings,
+            [("readonly", "true"), ("root_cache_expires_seconds", 300)],
+        ):
+            response = self.app.get("/")
+        self.assertIn("Cache-Control", response.headers)
+        self.assertIn("max-age=300", response.headers["Cache-Control"])
+
 
 class APICapabilitiesTest(BaseWebTest, unittest.TestCase):
     def test_list_of_capabilities_contains_basicauth_by_default(self):
