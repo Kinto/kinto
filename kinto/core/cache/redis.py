@@ -107,7 +107,7 @@ def create_from_config(config, prefix: str = "") -> Redis:
         "host": uri.hostname or "localhost",
         "port": uri.port or 6379,
         "password": uri.password or None,
-        "db": int(uri.path[1:]) if uri.path else 0,
+        "db": int(uri.path[1:]) if uri.path[1:] else 0,
     }
 
     pool_size = settings.get(prefix + "pool_size")
