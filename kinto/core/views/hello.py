@@ -2,6 +2,7 @@ from typing import Any
 
 import colander
 from pyramid.security import NO_PERMISSION_REQUIRED
+from pyramid.settings import asbool
 
 from kinto.config import config_attributes
 from kinto.core import Service
@@ -55,7 +56,7 @@ def get_hello(request) -> dict:
     if request.authenticated_userid is not None:
         data["user"] = request.get_user_info()
 
-    if settings["readonly"]:
+    if asbool(settings["readonly"]):
         # Information can be cached.
         cache_seconds = int(settings["root_cache_expires_seconds"])
         request.response.cache_expires(cache_seconds)
