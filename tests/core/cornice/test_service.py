@@ -259,6 +259,14 @@ class TestService(TestCase):
         self.assertEqual(len(service.get_contenttypes("POST")), 2)
         self.assertEqual(len(service.get_contenttypes("POST", True)), 1)
 
+    def test_get_acceptable_and_contenttypes_skip_none(self):
+        service = Service("plain", "/plain")
+        service.add_view("GET", lambda x: "ok")
+        self.assertEqual(service.get_acceptable("GET"), [])
+        self.assertEqual(service.get_contenttypes("GET"), [])
+        service.add_view("GET", lambda x: "ok", accept="application/json")
+        self.assertEqual(service.get_acceptable("GET"), ["application/json"])
+
     def test_class_parameters(self):
         # when passing a "klass" argument, it gets registered. It also tests
         # that the view argument can be a string and not a callable.

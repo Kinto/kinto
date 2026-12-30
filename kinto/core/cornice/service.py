@@ -427,7 +427,10 @@ class Service(object):
         result = []
         for meth, view, args in self.definitions:
             if meth.upper() == method.upper():
-                result_tmp = to_list(args.get(argname))
+                val = args.get(argname)
+                if val is None:
+                    continue
+                result_tmp = to_list(val)
                 if filter_callables:
                     result_tmp = [a for a in result_tmp if not callable(a)]
                 result.extend(result_tmp)
