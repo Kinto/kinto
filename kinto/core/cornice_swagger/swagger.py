@@ -668,6 +668,7 @@ class CorniceSwagger(object):
             op["parameters"] = parameters
 
         # Get summary from docstring
+        docstring = ""
         if isinstance(view, str):
             if "klass" in args:
                 ob = args["klass"]
