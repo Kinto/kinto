@@ -747,3 +747,7 @@ class UnicodeDecodeErrorTest(BaseWebTest, FormattedErrorMixin, unittest.TestCase
             "A request with an incorrect encoding in the querystring was"
             "received. Please make sure your requests are encoded in UTF-8",
         )
+
+    def test_wrong_filter_value_encoding_raise_a_400_bad_request(self):
+        resp = self.app.get(self.plural_url + "?name=%ff", headers=self.headers, status=400)
+        self.assertIn("incorrect encoding in the querystring", resp.json["message"])

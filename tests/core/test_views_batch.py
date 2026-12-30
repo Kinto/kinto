@@ -63,6 +63,42 @@ class BatchViewTest(BaseWebTest, unittest.TestCase):
         error = resp.json["responses"][0]
         self.assertEqual(error["body"]["code"], 404)
 
+    def test_non_ascii_characters_are_supported_in_paths(self):
+        for path in ("/unknown/é", "/unknown/%C3%A9"):
+            with self.subTest(path=path):
+                body = {"requests": [{"path": path}]}
+                resp = self.app.post_json("/batch", body, headers=self.headers)
+                response = resp.json["responses"][0]
+                self.assertEqual(response["status"], 404)
+                self.assertEqual(response["path"], "/v0/unknown/é")
+
+    def test_returns_400_if_path_is_not_valid_utf8(self):
+        body = {"requests": [{"path": "/unknown/%ff"}]}
+        resp = self.app.post_json("/batch", body, headers=self.headers, status=400)
+        self.assertIn("Invalid URL path.", resp.json["message"])
+
+    def test_non_ascii_characters_are_supported_in_querystrings(self):
+        for name in ("é", "a"):
+            self.app.post_json("/mushrooms", {"data": {"name": name}}, headers=self.headers)
+        for path in ("/mushrooms?name=é", "/mushrooms?name=%C3%A9"):
+            with self.subTest(path=path):
+                body = {"requests": [{"path": path}]}
+                resp = self.app.post_json("/batch", body, headers=self.headers)
+                response = resp.json["responses"][0]
+                self.assertEqual(response["status"], 200)
+                self.assertEqual([r["name"] for r in response["body"]["data"]], ["é"])
+
+    def test_subrequest_gets_400_if_querystring_is_not_valid_utf8(self):
+        for querystring in ("name=%ff", "%ff=name"):
+            with self.subTest(querystring=querystring):
+                paths = (f"/mushrooms?{querystring}", "/mushrooms")
+                body = {"requests": [{"path": path} for path in paths]}
+                resp = self.app.post_json("/batch", body, headers=self.headers)
+                invalid, valid = resp.json["responses"]
+                self.assertEqual(invalid["status"], 400)
+                self.assertIn("incorrect encoding in the querystring", invalid["body"]["message"])
+                self.assertEqual(valid["status"], 200)
+
     def test_internal_errors_makes_the_batch_fail(self):
         request = {"path": "/v0/"}
         body = {"requests": [request]}
@@ -372,6 +408,13 @@ class BatchServiceTest(unittest.TestCase):
         (subrequest,) = self.request.invoke_subrequest.call_args[0]
         self.assertEqual(subrequest.path, "/v0/test")
         self.assertEqual(subrequest.GET["param"], "©")
+
+    def test_subrequests_paths_escape_sequences_are_preserved(self):
+        request = {"path": "/test%2Fé?param=a%26b"}
+        self.post({"requests": [request]})
+        (subrequest,) = self.request.invoke_subrequest.call_args[0]
+        self.assertEqual(subrequest.path_info, "/v0/test/é")
+        self.assertEqual(subrequest.GET["param"], "a&b")
 
     def test_subrequests_responses_paths_are_url_decoded(self):
         request = {"path": "/test?param=©"}

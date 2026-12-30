@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import os
 import re
+import string
 import time
 import warnings
 from base64 import b64decode, b64encode
@@ -11,7 +12,7 @@ from binascii import hexlify
 from collections.abc import Callable
 from enum import Enum
 from typing import TYPE_CHECKING, Any
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 import jsonpatch
 import rapidjson
@@ -402,7 +403,9 @@ def build_request(original, dict_obj: dict) -> Any:
     if not path.startswith(api_prefix):
         path = api_prefix + path
 
-    path = path.encode("utf-8")
+    # WebOb only accepts ASCII paths. Escape the other characters, and leave the
+    # existing escape sequences and delimiters untouched.
+    path = quote(path, safe=string.printable)
 
     method = dict_obj.get("method") or "GET"
 
@@ -419,9 +422,7 @@ def build_request(original, dict_obj: dict) -> Any:
         headers["Content-Type"] = "application/json; charset=utf-8"
         payload = json.dumps(payload)
 
-    request = Request.blank(
-        path=path.decode("latin-1"), headers=headers, POST=payload, method=method
-    )
+    request = Request.blank(path=path, headers=headers, POST=payload, method=method)
     request.registry = original.registry
     apply_request_extensions(request)
 
