@@ -199,12 +199,12 @@ def main(args=None):
                 import psycopg2  # NOQA
             except ImportError:
                 subprocess.check_call(["uv", "pip", "install", "kinto[postgresql]"])
-        elif cache_backend == "memcached":
+        if cache_backend == "memcached":
             try:
                 import memcache  # NOQA
             except ImportError:
                 subprocess.check_call(["uv", "pip", "install", "kinto[memcached]"])
-        elif cache_backend == "redis":
+        if cache_backend == "redis":
             try:
                 import redis  # NOQA
             except ImportError:
