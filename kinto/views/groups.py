@@ -72,7 +72,7 @@ def on_groups_changed(event):
     permission_backend = event.request.registry.permission
 
     for change in event.impacted_objects:
-        if "old" in change:
+        if change.get("old") is not None:
             existing_record_members = set(change["old"].get("members", []))
         else:
             existing_record_members = set()
