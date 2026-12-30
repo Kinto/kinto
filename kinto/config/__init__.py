@@ -87,8 +87,10 @@ def config_attributes():
     if not os.path.exists(ini_path):
         logger.error(f"Could not find config file at {ini_path}")
         return None
+    with open(ini_path, "rb") as f:
+        file_hash = sha256(f.read()).hexdigest()
     return {
         "path": ini_path,
-        "hash": sha256(open(ini_path, "rb").read()).hexdigest(),
+        "hash": file_hash,
         "modified": datetime.fromtimestamp(os.path.getmtime(ini_path)).isoformat(),
     }
