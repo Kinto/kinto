@@ -108,7 +108,7 @@ class Cache(CacheBase):
 
     def ttl(self, key: str) -> float:
         query = """
-        SELECT EXTRACT(SECOND FROM (ttl - now())) AS ttl
+        SELECT EXTRACT(EPOCH FROM (ttl - now())) AS ttl
           FROM cache
          WHERE key = :key
            AND ttl IS NOT NULL;

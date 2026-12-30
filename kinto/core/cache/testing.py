@@ -147,6 +147,12 @@ class CacheTest(_CacheTestBase):
         self.assertGreater(ttl, 0)
         self.assertLessEqual(ttl, 10)
 
+    def test_ttl_return_total_seconds_above_one_minute(self):
+        self.cache.set("foobar", "toto", 120)
+        ttl = self.cache.ttl("foobar")
+        self.assertGreater(ttl, 60)
+        self.assertLessEqual(ttl, 120)
+
     def test_ttl_return_none_if_unknown(self):
         ttl = self.cache.ttl("unknown")
         self.assertTrue(ttl < 0)
