@@ -3,7 +3,7 @@ from importlib.metadata import version
 
 from pyramid.authorization import Authenticated, Everyone
 from pyramid.config import Configurator
-from pyramid.settings import asbool
+from pyramid.settings import asbool, aslist
 
 import kinto.core
 from kinto.authorization import RouteFactory
@@ -71,7 +71,7 @@ def main(global_config, config=None, **settings):
     kwargs = {}
 
     # Permissions endpoint enabled if permission backend is setup.
-    is_admin_enabled = "kinto.plugins.admin" in settings["includes"]
+    is_admin_enabled = "kinto.plugins.admin" in aslist(settings["includes"])
     permissions_endpoint_enabled = (
         is_admin_enabled or asbool(settings["experimental_permissions_endpoint"])
     ) and hasattr(config.registry, "permission")
