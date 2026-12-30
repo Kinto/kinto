@@ -427,7 +427,10 @@ class Service(object):
         result = []
         for meth, view, args in self.definitions:
             if meth.upper() == method.upper():
-                result_tmp = to_list(args.get(argname))
+                val = args.get(argname)
+                if val is None:
+                    continue
+                result_tmp = to_list(val)
                 if filter_callables:
                     result_tmp = [a for a in result_tmp if not callable(a)]
                 result.extend(result_tmp)
@@ -493,10 +496,7 @@ class Service(object):
         for meth, _, args in self.definitions:
             if args.get("cors_enabled", True):
                 exposed_headers = args.get("cors_headers", ())
-                if method is not None:
-                    if meth.upper() == method.upper():
-                        return set(exposed_headers)
-                else:
+                if method is None or meth.upper() == method.upper():
                     headers |= set(exposed_headers)
         return headers
 
