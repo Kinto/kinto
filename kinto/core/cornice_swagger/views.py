@@ -2,9 +2,9 @@ import importlib
 import importlib.resources
 from string import Template
 
-import cornice  # ty: ignore[import-not-found]
-import cornice_swagger  # ty: ignore[import-not-found]
 from pyramid.response import Response
+
+from kinto.core import cornice, cornice_swagger
 
 
 # hardcode for now since that will work for vast majority of users
@@ -21,20 +21,20 @@ def swagger_ui_template_view(request):
     Serves Swagger UI page, default Swagger UI config is used but you can
     override the callable that generates the `<script>` tag by setting
     `cornice_swagger.swagger_ui_script_generator` in pyramid config, it defaults
-    to 'cornice_swagger.views:swagger_ui_script_template'
+    to 'kinto.core.cornice_swagger.views:swagger_ui_script_template'
 
     :param request:
     :return:
     """
     script_generator = request.registry.settings.get(
         "cornice_swagger.swagger_ui_script_generator",
-        "cornice_swagger.views:swagger_ui_script_template",
+        "kinto.core.cornice_swagger.views:swagger_ui_script_template",
     )
     package, callable = script_generator.split(":")
     imported_package = importlib.import_module(package)
     script_callable = getattr(imported_package, callable)
     template = (
-        importlib.resources.files("cornice_swagger")
+        importlib.resources.files("kinto.core.cornice_swagger")
         .joinpath("templates/index.html")
         .read_text(encoding="utf-8")
     )
@@ -73,7 +73,7 @@ def swagger_ui_script_template(request, **kwargs):
     """
     swagger_spec_url = request.route_url("cornice_swagger.open_api_path")
     template = (
-        importlib.resources.files("cornice_swagger")
+        importlib.resources.files("kinto.core.cornice_swagger")
         .joinpath("templates/index_script_template.html")
         .read_text(encoding="utf-8")
     )
