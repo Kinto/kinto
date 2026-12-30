@@ -543,6 +543,8 @@ def apply_json_patch(obj: Any, ops: Any) -> dict:
     :param list ops: list of JSON patch operations.
     :returns dict data: patched object data.
              dict permissions: patched object permissions
+    :raises ValueError: if the operations cannot be applied, or if the result
+        does not have valid data and permissions.
     """
     data = {**obj}
 
@@ -569,6 +571,18 @@ def apply_json_patch(obj: Any, ops: Any) -> dict:
 
     except (jsonpatch.JsonPatchException, jsonpatch.JsonPointerException) as e:
         raise ValueError(e)
+
+    # The operations can remove or replace the root attributes, or set any value
+    # as principals.
+    if not isinstance(result.get("data"), dict):
+        raise ValueError("data is not an object")
+    if not isinstance(result.get("permissions"), dict):
+        raise ValueError("permissions is not an object")
+    for perm, principals in result["permissions"].items():
+        if not isinstance(principals, (dict, list)) or not all(
+            isinstance(principal, str) for principal in principals
+        ):
+            raise ValueError(f"principals of permission {perm!r} are not a list of strings")
 
     return result
 
