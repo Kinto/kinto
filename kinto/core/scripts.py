@@ -33,9 +33,13 @@ def migrate(env: dict[str, Any], dry_run: bool = False) -> None:
                 getattr(registry, backend).initialize_schema(dry_run=dry_run)
 
     for name, migration in registry.getUtilitiesFor(IMigratable):
+        if readonly_mode:
+            message = f"Cannot run migrations for plugin {name!r} while in readonly mode."
+            logger.error(message)
+            continue
         if not isinstance(migration, PostgreSQLPluginMigration):
             logger.warning("Migration has specific type %r for plugin %r.", type(migration), name)
-        if not isinstance(registry.storage, PostgreSQLStorage):
+        if not hasattr(registry, "storage") or not isinstance(registry.storage, PostgreSQLStorage):
             # Do not attempt to run PostgreSQL-specific migrations when the storage backend is not PostgreSQL.
             # (eg. do not show warning, or local development or tests will be flooded)
             continue
