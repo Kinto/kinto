@@ -307,7 +307,7 @@ def notify_resource_event(
     events = request.bound_data.setdefault("resource_events", EventCollector())
 
     resource_name = resource_name or request.current_resource_name
-    matchdict = resource_data or dict(request.matchdict)
+    matchdict = dict(resource_data) if resource_data is not None else dict(request.matchdict)
 
     payload = {
         "timestamp": timestamp,
@@ -319,7 +319,7 @@ def notify_resource_event(
     }
 
     # Deprecated: don't actually use `resource_name_id` either (see #945).
-    if "id" in request.matchdict:
+    if "id" in matchdict:
         matchdict[resource_name + "_id"] = matchdict.pop("id")
 
     payload.update(**matchdict)
