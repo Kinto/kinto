@@ -69,6 +69,8 @@ class Cache(CacheBase):
         self._clean_oversized()
         self.expire(key, ttl)
         item_key = self.prefix + key
+        if item_key in self._store:
+            self._quota -= size_of(item_key, self._store[item_key])
         self._store[item_key] = value
         self._created_at[item_key] = msec_time()
         self._quota += size_of(item_key, value)
@@ -88,9 +90,11 @@ class Cache(CacheBase):
         key = self.prefix + key
         self._ttl.pop(key, None)
         self._created_at.pop(key, None)
-        value = self._store.pop(key, None)
-        self._quota -= size_of(key, value)
-        return value
+        if key in self._store:
+            value = self._store.pop(key)
+            self._quota -= size_of(key, value)
+            return value
+        return None
 
 
 def load_from_config(config: Configurator) -> Cache:
