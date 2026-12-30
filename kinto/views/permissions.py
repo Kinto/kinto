@@ -32,7 +32,7 @@ def allowed_from_settings(settings, principals):
     perms_settings = {
         tuple(k.split("_", 3)[:2]): aslist(v)
         for k, v in settings.items()
-        if re.match("(.+)_(create|write|read)_principals", k)
+        if re.fullmatch("(.+)_(create|write|read)_principals", k)
     }
 
     from_settings = {}
