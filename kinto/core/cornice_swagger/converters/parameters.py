@@ -1,5 +1,7 @@
 """Converts from colander request chema to Swagger parameters."""
 
+import colander
+
 from kinto.core.cornice_swagger.converters.exceptions import NoSuchConverter
 
 
@@ -15,7 +17,7 @@ class ParameterConverter(object):
         if schema_node.description:
             converted["description"] = schema_node.description
 
-        if schema_node.default:
+        if schema_node.default not in (colander.required, colander.drop, colander.null, None):
             converted["default"] = schema_node.default
 
         schema = definition_handler(schema_node)
