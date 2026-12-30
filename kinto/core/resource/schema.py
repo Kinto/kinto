@@ -227,6 +227,8 @@ class QuerySchema(colander.MappingSchema):
         values = {}
 
         schema_values = super().deserialize(cstruct)
+        if not isinstance(schema_values, dict):
+            return schema_values
 
         # Deserialize querystring field filters (see docstring e.g)
         for k, v in cstruct.items():
