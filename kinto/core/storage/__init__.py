@@ -442,7 +442,7 @@ def heartbeat(backend: StorageBase) -> Callable[[Request], bool]:
             )
             if asbool(request.registry.settings.get("readonly")):
                 # Do not try to write in readonly mode.
-                backend.get_all(**storage_kw)
+                backend.list_all(**storage_kw)
             else:
                 if random.SystemRandom().random() < _HEARTBEAT_DELETE_RATE:
                     backend.delete_all(**storage_kw)
