@@ -19,6 +19,19 @@ class SuccessTest(BaseWebTest, unittest.TestCase):
         response = self.app.get("/__heartbeat__", status=200)
         self.assertEqual(response.json["probe"], None)
 
+    def test_executor_is_shut_down_without_blocking(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with mock.patch.object(
+            ThreadPoolExecutor, "shutdown", autospec=True, wraps=ThreadPoolExecutor.shutdown
+        ) as shutdown_mock:
+            response = self.app.get("/__heartbeat__", status=200)
+        self.assertEqual(response.json["storage"], True)
+        shutdown_mock.assert_called_once()
+        _, kwargs = shutdown_mock.call_args
+        self.assertEqual(kwargs.get("wait"), False)
+        self.assertEqual(kwargs.get("cancel_futures"), True)
+
 
 class FailureTest(BaseWebTest, unittest.TestCase):
     def setUp(self):
@@ -52,6 +65,18 @@ class FailureTest(BaseWebTest, unittest.TestCase):
             response = self.app.get("/__heartbeat__", status=503)
         self.assertEqual(response.json["cache"], False)
         self.assertEqual(response.json["storage"], True)
+
+    def test_returns_503_if_timed_out_heartbeat_not_started(self):
+        from concurrent.futures import Future
+
+        pending = Future()
+        self.app.app.registry.heartbeats = {"probe": lambda r: True}
+        with (
+            mock.patch("kinto.core.views.heartbeat.ThreadPoolExecutor.submit", return_value=pending),
+            mock.patch("kinto.core.views.heartbeat.wait", return_value=(set(), {pending})),
+        ):
+            response = self.app.get("/__heartbeat__", status=503)
+        self.assertEqual(response.json["probe"], False)
 
     def test_returns_false_if_heartbeat_fails(self):
         self.app.app.registry.heartbeats["cache"] = lambda r: 1 / 0

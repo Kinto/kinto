@@ -47,16 +47,20 @@ def get_heartbeat(request) -> dict:
     # Start executing heartbeats concurrently.
     heartbeats = request.registry.heartbeats
     pool = ThreadPoolExecutor(max_workers=max(1, len(heartbeats.keys())))
-    futures: list[Future] = []
-    future_names: dict = {}
-    for name, func in heartbeats.items():
-        future = pool.submit(heartbeat_check, name, func)
-        future_names[future] = name  # For logging purposes.
-        futures.append(future)
+    try:
+        futures: list[Future] = []
+        future_names: dict = {}
+        for name, func in heartbeats.items():
+            future = pool.submit(heartbeat_check, name, func)
+            future_names[future] = name  # For logging purposes.
+            futures.append(future)
 
-    # Wait for the results, with timeout.
-    seconds = float(request.registry.settings["heartbeat_timeout_seconds"])
-    done, not_done = wait(futures, timeout=seconds)
+        # Wait for the results, with timeout.
+        seconds = float(request.registry.settings["heartbeat_timeout_seconds"])
+        done, not_done = wait(futures, timeout=seconds)
+    finally:
+        # Avoid blocking on timed-out checks while releasing worker threads.
+        pool.shutdown(wait=False, cancel_futures=True)
 
     # A heartbeat is supposed to return True or False, and never raise.
     # Just in case, go though results to spot any potential exception.
@@ -69,11 +73,12 @@ def get_heartbeat(request) -> dict:
     # Log timed-out heartbeats.
     for future in not_done:
         name = future_names[future]
+        status[name] = False
         error_msg = f"'{name}' heartbeat has exceeded timeout of {seconds} seconds."
         logger.error(error_msg)
 
-    # If any has failed, return a 503 error response.
-    has_error = not all([v or v is None for v in status.values()])
+    # If any has failed or timed out, return a 503 error response.
+    has_error = bool(not_done) or not all([v or v is None for v in status.values()])
     if has_error:
         request.response.status = 503
 
