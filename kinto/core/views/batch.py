@@ -1,5 +1,6 @@
 import logging
 from typing import Any
+from urllib.parse import unquote_to_bytes
 
 import colander
 from pyramid import httpexceptions
@@ -30,11 +31,22 @@ def string_values(node, cstruct: dict) -> None:
         raise colander.Invalid(node, error_msg)
 
 
+def utf8_path(node, cstruct: str) -> None:
+    """Validate that the escape sequences of a URL path are valid UTF-8."""
+    path, _, _ = cstruct.partition("?")
+    try:
+        unquote_to_bytes(path).decode("utf-8")
+    except UnicodeDecodeError:
+        raise colander.Invalid(node, "Invalid URL path.")
+
+
 class BatchRequestSchema(colander.MappingSchema):
     method = colander.SchemaNode(
         colander.String(), validator=valid_http_method, missing=colander.drop
     )
-    path = colander.SchemaNode(colander.String(), validator=colander.Regex("^/"))
+    path = colander.SchemaNode(
+        colander.String(), validator=colander.All(colander.Regex("^/"), utf8_path)
+    )
     headers = colander.SchemaNode(
         colander.Mapping(unknown="preserve"), validator=string_values, missing=colander.drop
     )
@@ -124,7 +136,8 @@ def post_batch(request) -> dict | None:
         request.errors.add("body", "requests", error_msg)
         return
 
-    if any([batch.path in req["path"] for req in requests]):
+    batch_paths = {batch.path, request.path.rstrip("/")}
+    if any(req["path"].partition("?")[0].rstrip("/") in batch_paths for req in requests):
         error_msg = f"Recursive call on {batch.path} endpoint is forbidden."
         request.errors.add("body", "requests", error_msg)
         return
