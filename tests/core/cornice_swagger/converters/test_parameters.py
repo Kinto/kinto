@@ -113,3 +113,15 @@ class ParameterConversionTest(unittest.TestCase):
     def test_raise_no_such_converter_on_invalid_location(self):
         node = colander.SchemaNode(colander.String(), name="foo")
         self.assertRaises(NoSuchConverter, convert_parameter, "aaa", node)
+
+    def test_query_array_without_item_type_does_not_raise_keyerror(self):
+        from kinto.core.cornice_swagger.converters.parameters import QueryParameterConverter
+
+        node = colander.SchemaNode(colander.Sequence(), name="bar")
+        converter = QueryParameterConverter()
+        ret = converter.convert(node, lambda _: {"type": "array", "items": {}})
+        self.assertEqual(ret["items"], {})
+        ret_ref = converter.convert(
+            node, lambda _: {"type": "array", "items": {"$ref": "#/definitions/Item"}}
+        )
+        self.assertEqual(ret_ref["items"], {"$ref": "#/definitions/Item"})
