@@ -147,6 +147,8 @@ class Permission(PermissionBase):
                 aces = [f"permission:{object_id}:{permission}" for permission in permissions]
             perms = {}
             for ace in aces:
+                if ace not in self._store:
+                    continue
                 # Should work with 'permission:/url/id:object:create'.
                 permission = ace.split(":", 2)[2]
                 perms[permission] = set(self._store[ace])
@@ -167,13 +169,17 @@ class Permission(PermissionBase):
 
     @synchronized
     def delete_object_permissions(self, *object_id_list: str) -> None:
-        to_delete = []
+        to_delete = set()
         for key in self._store.keys():
-            object_id = key.split(":")[1]
+            if not key.startswith("permission:"):
+                continue
+            object_id = key.split(":", 2)[1]
             for pattern in object_id_list:
-                regexp = re.compile(f"^{pattern.replace('*', '.*')}$")
+                escaped = re.escape(pattern).replace(r"\*", ".*")
+                regexp = re.compile(f"^{escaped}$")
                 if regexp.match(object_id):
-                    to_delete.append(key)
+                    to_delete.add(key)
+                    break
         for k in to_delete:
             del self._store[k]
 
