@@ -86,7 +86,7 @@ def listener_with_timer(config: Configurator, key: str, func: Callable) -> Calla
     """
 
     def wrapped(*args: Any, **kwargs: Any) -> Any:
-        metrics_service = cast(Registry, config.registry).metrics
+        metrics_service = getattr(cast(Registry, config.registry), "metrics", None)
         if not metrics_service:
             # This only happens if `kinto.core.initialization.setup_metrics` is
             # not listed in the `initialization_sequence` setting.

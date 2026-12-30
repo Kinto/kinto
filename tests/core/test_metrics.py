@@ -43,6 +43,12 @@ class ListenerWithTimerTest(unittest.TestCase):
 
         self.assertEqual(wrapped(42), 42)  # does not raise
 
+    def test_without_metrics_attribute_on_registry(self):
+        config = mock.Mock(registry=object())
+        wrapped = metrics.listener_with_timer(config, "key", self.func)
+
+        self.assertEqual(wrapped(42), 42)  # does not raise
+
     def test_with_metrics_service(self):
         self.config.registry.registerUtility(mock.MagicMock(), metrics.IMetricsService)  # ty: ignore[missing-union-attribute]
         wrapped = metrics.listener_with_timer(self.config, "key", self.func)
