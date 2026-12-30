@@ -37,10 +37,11 @@ def version_view(request) -> dict:
 
     location = request.registry.settings["version_json_path"]
     files = [
-        location,  # Default is current working dir.
         os.path.join(ORIGIN, "version.json"),  # Relative to the package root.
         os.path.join(HERE, "version.json"),  # Relative to this file.
     ]
+    if location:
+        files.insert(0, location)  # Default is current working dir.
     for version_file in files:
         if os.path.exists(version_file):
             with open(version_file) as f:
