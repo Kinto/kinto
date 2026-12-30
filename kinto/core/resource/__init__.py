@@ -1173,8 +1173,12 @@ class Resource:
                 error_details["description"] = "Invalid character 0x00"
                 raise_invalid(self.request, **error_details)
 
-            if field == self.model.modified_field and not is_valid_timestamp(value):
-                raise_invalid(self.request, **error_details)
+            if field == self.model.modified_field:
+                if operator in (COMPARISON.IN, COMPARISON.EXCLUDE):
+                    if not all(is_valid_timestamp(v) for v in value):
+                        raise_invalid(self.request, **error_details)
+                elif not is_valid_timestamp(value):
+                    raise_invalid(self.request, **error_details)
 
             if field in (self.model.modified_field, self.model.id_field) and operator in (
                 COMPARISON.CONTAINS,
