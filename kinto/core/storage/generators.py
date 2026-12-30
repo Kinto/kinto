@@ -18,7 +18,7 @@ class Generator:
         self._regexp: re.Pattern[str] | None = None
 
         if not self.match(self()):
-            error_msg = "Generated object id does comply with regexp."
+            error_msg = "Generated object id does not comply with regexp."
             raise ValueError(error_msg)
 
     def match(self, object_id: str) -> re.Match[str] | None:
