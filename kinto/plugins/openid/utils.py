@@ -72,7 +72,13 @@ def _url_parts(url: str) -> tuple[str, str, str, str]:
     # Browsers resolve dot segments (eg. ``/admin/../other/`` goes to ``/other/``),
     # including percent-encoded ones and with backslashes as separators.
     # Consider these as malformed.
-    path = parts.path.lower().replace("%2e", ".").replace("\\", "/")
+    path = (
+        parts.path.lower()
+        .replace("%2e", ".")
+        .replace("%2f", "/")
+        .replace("%5c", "/")
+        .replace("\\", "/")
+    )
     if any(segment in (".", "..") for segment in path.split("/")):
         raise ValueError("Path contains dot segments")
 
