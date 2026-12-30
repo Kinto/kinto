@@ -232,8 +232,8 @@ class Model:
             modified_field=self.modified_field,
             deleted_field=self.deleted_field,
         )
-        # Take a huge shortcut in case we want to delete everything.
-        if not filters:
+        # Take a huge shortcut only when deleting everything.
+        if not filters and not pagination_rules and limit is None:
             perm_ids = [self.get_permission_object_id(object_id="*")]
         else:
             perm_ids = [self.get_permission_object_id(object_id=r[self.id_field]) for r in deleted]
