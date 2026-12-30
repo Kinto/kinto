@@ -159,7 +159,7 @@ def json_error_handler(request) -> httpexceptions.HTTPException:
     description = error["description"]
 
     if name is not None:
-        if str(name) in description:
+        if description is not None and str(name) in description:
             message = description
         else:
             message = "{name} in {location}: {description}".format_map(error)
