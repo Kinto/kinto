@@ -305,6 +305,28 @@ class ViewSetTest(unittest.TestCase):
         args = viewset.get_service_arguments()
         self.assertEqual(args["factory"], authorization.RouteFactory)
 
+    def test_validators_are_copied_before_appending_colander_validator(self):
+        custom_validator = mock.sentinel.custom_validator
+        validators = [custom_validator]
+        viewset = ViewSet(default_arguments={"validators": validators})
+        viewset.responses = mock.MagicMock()
+
+        first = viewset.plural_arguments(FakeResource, "GET")
+        second = viewset.object_arguments(FakeResource, "GET")
+
+        self.assertEqual(validators, [custom_validator])
+        self.assertEqual(first["validators"], [custom_validator, colander_validator])
+        self.assertEqual(second["validators"], [custom_validator, colander_validator])
+
+    def test_validators_accepts_tuple(self):
+        custom_validator = mock.sentinel.custom_validator
+        viewset = ViewSet(default_arguments={"validators": (custom_validator,)})
+        viewset.responses = mock.MagicMock()
+
+        arguments = viewset.plural_arguments(FakeResource, "GET")
+
+        self.assertEqual(arguments["validators"], [custom_validator, colander_validator])
+
 
 class TestViewsetBoundSchemas(unittest.TestCase):
     def setUp(self):
