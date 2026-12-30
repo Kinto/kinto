@@ -4,7 +4,7 @@ import pytest
 from pyramid.httpexceptions import HTTPOk
 from pyramid.response import Response
 
-from kinto.core.decorators import cache_forever
+from kinto.core.decorators import cache_forever, deprecate_kwargs
 
 
 # Tests rely on module-level cached state from cache_forever decorator;
@@ -68,3 +68,39 @@ def test_should_not_cache_responses():
 
     with pytest.raises(ValueError):
         demo3(request)
+
+
+def test_cache_forever_copies_headers_instead_of_aliasing_first_response():
+    @cache_forever
+    def view_with_csp(request):
+        request.response.headers["Content-Security-Policy"] = "default-src 'self'"
+        return "ok"
+
+    request1 = mock.MagicMock()
+    request1.response = Response()
+    resp1 = view_with_csp(request1)
+    resp1.headers["X-Per-Request"] = "first-only"
+
+    request2 = mock.MagicMock()
+    request2.response = Response()
+    resp2 = view_with_csp(request2)
+    assert resp2.headers["Content-Security-Policy"] == "default-src 'self'"
+    assert "X-Per-Request" not in resp2.headers
+
+
+def test_deprecate_kwargs_maps_old_to_new():
+    @deprecate_kwargs({"old": "new"})
+    def func(new=None):
+        return new
+
+    with pytest.warns(DeprecationWarning, match="'old' is deprecated, use 'new'"):
+        assert func(old="value") == "value"
+
+
+def test_deprecate_kwargs_preserves_explicit_new_param():
+    @deprecate_kwargs({"old": "new"})
+    def func(new=None):
+        return new
+
+    with pytest.warns(DeprecationWarning, match="'old' is deprecated, use 'new'"):
+        assert func(old="deprecated_val", new="explicit_val") == "explicit_val"

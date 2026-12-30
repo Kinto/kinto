@@ -17,14 +17,14 @@ class cache_forever:
 
     def __call__(self, request: Request, *args, **kwargs) -> Response:
         if self.saved is None:
-            self.saved = self.wrapped(request, *args, **kwargs)
-            self.saved_headers = request.response.headers
-            if isinstance(self.saved, Response):
-                self.saved = None
+            body = self.wrapped(request, *args, **kwargs)
+            if isinstance(body, Response):
                 raise ValueError("cache_forever cannot cache Response only its body")
+            self.saved = body
+            self.saved_headers = request.response.headers.copy()
 
         request.response.write(self.saved)
-        request.response.headers.update(**self.saved_headers)  # ty: ignore[invalid-argument-type]
+        request.response.headers.update(self.saved_headers)
         return request.response
 
 
@@ -68,7 +68,9 @@ def deprecate_kwargs(deprecated: dict) -> Callable:
                 if old_param in kwargs:
                     message = f"{func.__qualname__} parameter {old_param!r} is deprecated, use {new_param!r} instead"
                     warnings.warn(message, DeprecationWarning)
-                    new_kwargs[new_param] = new_kwargs.pop(old_param)
+                    value = new_kwargs.pop(old_param)
+                    if new_param not in kwargs:
+                        new_kwargs[new_param] = value
 
             return func(*args, **new_kwargs)
 
