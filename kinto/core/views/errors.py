@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlsplit
 
 from pyramid import httpexceptions
 from pyramid.httpexceptions import HTTPTemporaryRedirect
@@ -48,7 +49,8 @@ def page_not_found(response, request) -> Response:
     redirect_enabled = request.registry.settings[config_key]
     trailing_slash_redirection_enabled = asbool(redirect_enabled)
 
-    querystring = request.url[(request.url.rindex(request.path) + len(request.path)) :]
+    query = urlsplit(request.url).query
+    querystring = f"?{query}" if query else ""
 
     errno = ERRORS.MISSING_RESOURCE
     error_msg = "The resource you are looking for could not be found."
