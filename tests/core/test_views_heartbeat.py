@@ -19,6 +19,19 @@ class SuccessTest(BaseWebTest, unittest.TestCase):
         response = self.app.get("/__heartbeat__", status=200)
         self.assertEqual(response.json["probe"], None)
 
+    def test_executor_is_shut_down_without_blocking(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with mock.patch.object(
+            ThreadPoolExecutor, "shutdown", autospec=True, wraps=ThreadPoolExecutor.shutdown
+        ) as shutdown_mock:
+            response = self.app.get("/__heartbeat__", status=200)
+        self.assertEqual(response.json["storage"], True)
+        shutdown_mock.assert_called_once()
+        _, kwargs = shutdown_mock.call_args
+        self.assertEqual(kwargs.get("wait"), False)
+        self.assertEqual(kwargs.get("cancel_futures"), True)
+
 
 class FailureTest(BaseWebTest, unittest.TestCase):
     def setUp(self):
