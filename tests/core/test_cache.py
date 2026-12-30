@@ -113,6 +113,11 @@ class MemcachedCacheTest(CacheTest, unittest.TestCase):
         retrieved = self.cache.get("foobar")
         self.assertIsNone(retrieved)
 
+    def test_expire_does_not_create_missing_key(self):
+        self.cache.expire("missing", 42)
+        self.assertLess(self.cache.ttl("missing"), 0)
+        self.assertIsNone(self.cache.get("missing"))
+
 
 @pytest.mark.xdist_group("redis")
 @skip_if_no_redis

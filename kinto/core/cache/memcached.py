@@ -91,8 +91,9 @@ class Cache(CacheBase):
             self.delete(key)
         else:
             # We can't use touch here because we need to update the TTL value in the record.
-            value = self.get(key)
-            self.set(key, value, ttl)
+            value, existing_ttl = self._get(key)
+            if existing_ttl:
+                self.set(key, value, ttl)
 
     @wrap_memcached_error
     def set(self, key: str, value: Any, ttl: float) -> None:
