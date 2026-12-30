@@ -294,6 +294,18 @@ class PostgresqlStorageMigrationTest(unittest.TestCase):
         assert count == 1
         assert objects[0]["drink"] == "mate"
 
+    def test_migration_15_to_16_without_collection_timestamp(self):
+        self._load_schema("schema/postgresql-storage-11.sql")
+        postgresql_storage.Storage.schema_version = 15
+        self.storage.initialize_schema()
+
+        with self.storage.client.connect() as conn:
+            conn.execute(sa.text("DROP FUNCTION IF EXISTS collection_timestamp(VARCHAR, VARCHAR);"))
+
+        postgresql_storage.Storage.schema_version = 16
+        self.storage.initialize_schema()
+        self.assertEqual(self.storage.get_installed_version(), 16)
+
 
 @pytest.mark.xdist_group("postgres")
 @skip_if_no_postgresql
