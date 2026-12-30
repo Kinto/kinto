@@ -179,6 +179,14 @@ class HeaderQuotedIntegerSchemaTest(unittest.TestCase):
         value = '""'
         self.assertRaises(colander.Invalid, self.schema.deserialize, value)
 
+    def test_wildcard_with_extra_characters_raises_invalid(self):
+        for value in ("**", "*abc", "abc*", '"notanint"*', "*\n"):
+            self.assertRaises(colander.Invalid, self.schema.deserialize, value)
+
+    def test_quoted_integer_with_trailing_newline_raises_invalid(self):
+        value = '"123"\n'
+        self.assertRaises(colander.Invalid, self.schema.deserialize, value)
+
 
 class ObjectSchemaTest(unittest.TestCase):
     def setUp(self):

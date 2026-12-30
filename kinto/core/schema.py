@@ -115,7 +115,7 @@ class HeaderQuotedInteger(HeaderField):
 
     schema_type = colander.String
     error_message = "The value should be integer between double quotes."
-    validator = colander.Regex('^"([0-9]+?)"$|\\*', msg=error_message)
+    validator = colander.Regex(r'^(?:"[0-9]+"|\*)\Z', msg=error_message)
 
     def deserialize(self, cstruct: AnyType = colander.null) -> AnyType:
         param = super(HeaderQuotedInteger, self).deserialize(cstruct)
