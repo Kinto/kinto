@@ -159,7 +159,7 @@ class ViewSet:
         args["schema"] = request_schema
         args["response_schemas"] = response_schemas
 
-        validators = args.get("validators", [])
+        validators = list(args.get("validators", ()))
         validators.append(colander_validator)
         args["validators"] = validators
 
