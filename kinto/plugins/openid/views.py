@@ -287,10 +287,14 @@ def get_token(request: Request) -> None:
                 settings_prefix + "verification_ttl_seconds", DEFAULT_VERIFICATION_TTL_SECONDS
             )
         )
-        try:
-            ttl = int(tokens.get("expires_in", default_ttl))
-        except (TypeError, ValueError):
+        expires_in = tokens.get("expires_in", default_ttl)
+        if isinstance(expires_in, bool):
             ttl = default_ttl
+        else:
+            try:
+                ttl = int(expires_in)
+            except (TypeError, ValueError):
+                ttl = default_ttl
         ttl = min(ttl, MAX_LOGIN_TOKEN_TTL_SECONDS)
         if ttl > 0:
             hmac_secret = settings["userid_hmac_secret"]
