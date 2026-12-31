@@ -531,13 +531,11 @@ class ExtractPostedBodyIdTest(unittest.TestCase):
     def test_non_dict_json_raises_invalid(self):
         from pyramid.httpexceptions import HTTPBadRequest
 
+        from kinto.core.testing import DummyRequest
         from kinto.plugins.accounts.views import _extract_posted_body_id
 
         for payload in (None, [], {"data": None}, {"data": []}):
-            request = mock.Mock()
-            request.method = "POST"
+            request = DummyRequest(method="POST")
             request.json = payload
-            request.errors = mock.Mock()
-            request.registry.settings = {}
             with self.assertRaises(HTTPBadRequest):
                 _extract_posted_body_id(request)
