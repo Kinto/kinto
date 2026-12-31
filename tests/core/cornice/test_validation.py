@@ -430,3 +430,24 @@ class TestExtractedJSONValueTypes(unittest.TestCase):
         request = Request.blank("/", body=body, content_type="Application/JSON")
         data = extract_cstruct(request)
         self.assertEqual(data["body"], {"foo": "bar"})
+
+
+class TestHeadersValidator(unittest.TestCase):
+    def test_validates_header_location(self):
+        import colander
+
+        from kinto.core.cornice.validators import colander_headers_validator
+
+        class HeaderSchema(colander.MappingSchema):
+            x_test = colander.SchemaNode(colander.String(), name="X-Test")
+
+        request = DummyRequest(headers={})
+        colander_headers_validator(request, schema=HeaderSchema)
+        self.assertEqual(len(request.errors), 1)
+        self.assertEqual(request.errors[0]["location"], "header")
+        self.assertEqual(request.errors[0]["name"], "X-Test")
+
+        ok_request = DummyRequest(headers={"X-Test": "ok"})
+        colander_headers_validator(ok_request, schema=HeaderSchema)
+        self.assertEqual(len(ok_request.errors), 0)
+        self.assertEqual(ok_request.validated["header"]["X-Test"], "ok")  # ty: ignore[missing-attribute]
