@@ -18,16 +18,26 @@ def uri_to_dict(uri: str) -> dict[str, str]:
     this point.
     """
     parts = uri.split("/")
-    if len(parts) == 3:
-        _, _buckets, bid = parts
+    if len(parts) == 3 and parts[0] == "" and parts[1] == "buckets" and parts[2]:
+        _, _, bid = parts
         return {"bucket": bid}
-    if len(parts) == 5:
-        _, _buckets, bid, resource, rid = parts
+    if len(parts) == 5 and parts[0] == "" and parts[1] == "buckets" and parts[2] and parts[4]:
+        _, _, bid, resource, rid = parts
         if resource == "collections":
             return {"bucket": bid, "collection": rid}
-        return {"bucket": bid, "group": rid}
-    if len(parts) == 7:
-        _, _buckets, bid, _collections, cid, _records, rid = parts
+        if resource == "groups":
+            return {"bucket": bid, "group": rid}
+    if (
+        len(parts) == 7
+        and parts[0] == ""
+        and parts[1] == "buckets"
+        and parts[2]
+        and parts[3] == "collections"
+        and parts[4]
+        and parts[5] == "records"
+        and parts[6]
+    ):
+        _, _, bid, _, cid, _, rid = parts
         return {"bucket": bid, "collection": cid, "record": rid}
     raise ValueError(f"Invalid URI: {uri}")  # pragma: no cover
 
