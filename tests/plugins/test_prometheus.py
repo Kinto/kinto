@@ -218,6 +218,14 @@ class PrometheusDisabledMetricsTest(PrometheusWebTest):
         self.assertNotIn("kinto_func_latency", resp.text)
         self.assertNotIn("kinto_kinto_dup", resp.text)
 
+    def test_disabled_metrics_strip_prefix_case_insensitively(self):
+        service = prometheus.PrometheusService(
+            prefix="MyApp",
+            disabled_metrics=["MyApp_price", "MyApp.CustomMetric"],
+        )
+        self.assertEqual(service.prefix, "myapp_")
+        self.assertEqual(service.disabled_metrics, ["price", "CustomMetric"])
+
 
 @skip_if_no_prometheus
 class PrometheusCustomTest(PrometheusWebTest):
