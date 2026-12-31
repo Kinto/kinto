@@ -67,6 +67,8 @@ class Model:
 
         # Object permission id.
         self.get_permission_object_id: Any = None
+        # Optional callable checking inherited/effective write access on an object.
+        self.check_write_permission: Any = None
 
     def timestamp(self, parent_id: str | None = None) -> int:
         """Fetch the resource current timestamp.
@@ -84,8 +86,13 @@ class Model:
         permissions = self.permission.get_object_permissions(perm_object_id)
         # Permissions are not returned if user only has read permission.
         writers = permissions.get("write", [])
-        principals = (self.prefixed_principals or []) + [self.current_principal]
-        if len(set(writers) & set(principals)) == 0:
+        principals = [
+            p for p in (self.prefixed_principals or []) + [self.current_principal] if p is not None
+        ]
+        has_write = len(set(writers) & set(principals)) > 0
+        if not has_write and self.check_write_permission is not None:
+            has_write = self.check_write_permission(perm_object_id, principals)
+        if not has_write:
             permissions = {}
         # Insert the permissions values in the response.
         annotated = {**obj, self.permissions_field: permissions}
