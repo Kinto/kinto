@@ -109,7 +109,7 @@ class UserData(resource.Resource):
         write_perm_principals = permission.get_objects_permissions(object_uris, ["write"])
         to_delete = set()
         for object_uri, principals in zip(object_uris, write_perm_principals):
-            principals = principals["write"]
+            principals = principals.get("write", set())
             # "Ownership" isn't a real concept in Kinto, so instead we
             # define ownership as meaning "this user is the only one
             # who can write to this object".
