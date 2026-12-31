@@ -531,8 +531,14 @@ class Resource:
         else:
             self._add_timestamp_header(self.request.response)
 
+        # Objects may have been created or deleted since they were listed. Those
+        # created in between have only their tombstone as old value.
+        id_field = self.model.id_field
+        listed = {obj[id_field]: obj for obj in objects}
+        old = [listed.get(d[id_field], d) for d in deleted]
+
         action = len(deleted) > 0 and ACTIONS.DELETE or ACTIONS.READ
-        return self.postprocess(deleted, action=action, old=objects[:limit])
+        return self.postprocess(deleted, action=action, old=old)
 
     def get(self) -> dict:
         """Object ``GET`` endpoint: retrieve an object.
