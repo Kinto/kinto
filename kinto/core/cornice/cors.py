@@ -45,7 +45,7 @@ def get_cors_preflight_view(service):
         requested_headers = request.headers.get("Access-Control-Request-Headers", ())
 
         if requested_headers:
-            requested_headers = [h.strip() for h in requested_headers.split(",")]
+            requested_headers = [h.strip() for h in requested_headers.split(",") if h.strip()]
 
         if requested_method not in service.cors_supported_methods:
             request.errors.add("header", "Access-Control-Request-Method", "Method not allowed")
