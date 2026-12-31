@@ -30,7 +30,7 @@ class Generator:
         """
         if self._regexp is None:
             self._regexp = re.compile(self.regexp)
-        return self._regexp.match(object_id)
+        return self._regexp.fullmatch(object_id)
 
     def __call__(self) -> str:
         """
