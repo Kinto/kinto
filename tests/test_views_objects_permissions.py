@@ -97,6 +97,14 @@ class CollectionPermissionsTest(PermissionsTest):
     def test_read_is_allowed_if_write_on_bucket(self):
         self.app.get("/buckets/beer/collections/barley", headers=self.bob_headers)
 
+    def test_permissions_are_returned_if_write_on_bucket(self):
+        resp = self.app.get("/buckets/beer/collections/barley", headers=self.bob_headers)
+        self.assertEqual(resp.json["permissions"], {"write": [self.principal]})
+
+    def test_permissions_are_not_returned_if_only_read_on_bucket(self):
+        resp = self.app.get("/buckets/beer/collections/barley", headers=self.alice_headers)
+        self.assertEqual(resp.json["permissions"], {})
+
     def test_cannot_read_if_not_allowed(self):
         headers = {**self.headers, **get_user_headers("jean-louis")}
         self.app.get("/buckets/beer/collections/barley", headers=headers, status=403)
@@ -145,6 +153,14 @@ class GroupPermissionsTest(PermissionsTest):
 
     def test_read_is_allowed_if_write_on_bucket(self):
         self.app.get("/buckets/beer/groups/moderators", headers=self.bob_headers)
+
+    def test_permissions_are_returned_if_write_on_bucket(self):
+        resp = self.app.get("/buckets/beer/groups/moderators", headers=self.bob_headers)
+        self.assertEqual(resp.json["permissions"], {"write": [self.principal]})
+
+    def test_permissions_are_not_returned_if_only_read_on_bucket(self):
+        resp = self.app.get("/buckets/beer/groups/moderators", headers=self.alice_headers)
+        self.assertEqual(resp.json["permissions"], {})
 
     def test_cannot_read_if_not_allowed(self):
         headers = {**self.headers, **get_user_headers("jean-louis")}
@@ -211,6 +227,26 @@ class RecordPermissionsTest(PermissionsTest):
             headers=self.headers,
         )
         self.assertIn("fxa:user", resp.json["permissions"]["read"])
+
+    def test_record_permissions_are_returned_if_write_on_parent(self):
+        collection_url = "/buckets/beer/collections/barley/records"
+        resp = self.app.post_json(
+            collection_url,
+            {**MINIMALIST_RECORD, "permissions": {"read": ["system.Authenticated"]}},
+            headers=self.headers,
+        )
+        record_url = "{}/{}".format(collection_url, resp.json["data"]["id"])
+        expected = {"read": ["system.Authenticated"], "write": [self.principal]}
+
+        resp_bucket_writer = self.app.get(record_url, headers=self.alice_headers)
+        self.assertEqual(resp_bucket_writer.json["permissions"], expected)
+
+        resp_collection_writer = self.app.get(record_url, headers=self.bob_headers)
+        self.assertEqual(resp_collection_writer.json["permissions"], expected)
+
+        reader_headers = {**self.headers, **get_user_headers("jean-louis")}
+        resp_reader = self.app.get(record_url, headers=reader_headers)
+        self.assertEqual(resp_reader.json["permissions"], {})
 
 
 class ChildrenCreationTest(PermissionsTest):

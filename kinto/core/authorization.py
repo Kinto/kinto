@@ -154,6 +154,7 @@ class RouteFactory:
         permission = request.registry.permission
         self._check_permission = permission.check_permission
         self._get_accessible_objects = permission.get_accessible_objects
+        self._settings = request.registry.settings
 
         self.get_prefixed_principals = functools.partial(utils.prefixed_principals, request)
 
@@ -195,8 +196,6 @@ class RouteFactory:
 
             # To obtain shared objects on a plural endpoint, use a match:
             self._object_id_match = self.get_permission_object_id(request, "*")
-
-        self._settings = request.registry.settings
 
     def check_permission(self, principals: list, bound_perms: list | None) -> bool:
         """Read allowed principals from settings, if not any, query the permission

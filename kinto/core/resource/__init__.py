@@ -11,6 +11,7 @@ import venusian
 from pyramid import exceptions as pyramid_exceptions
 from pyramid.authorization import Everyone
 from pyramid.decorator import reify
+from pyramid.interfaces import IAuthorizationPolicy
 from pyramid.httpexceptions import (
     HTTPException,
     HTTPNotFound,
@@ -22,6 +23,7 @@ from pyramid.response import Response
 from pyramid.settings import asbool
 
 from kinto.core import Service
+from kinto.core.authorization import AuthorizationPolicy
 from kinto.core.errors import ERRORS, http_error, raise_invalid, request_GET, send_alert
 from kinto.core.events import ACTIONS
 from kinto.core.storage import MISSING, Filter, KintoObject, Sort
@@ -260,6 +262,15 @@ class Resource:
             self.model.get_permission_object_id = functools.partial(
                 self.context.get_permission_object_id, self.request
             )
+            authz = self.request.registry.queryUtility(IAuthorizationPolicy)
+            if isinstance(authz, AuthorizationPolicy):
+                context = self.context
+
+                def _check_write_permission(perm_object_id: str, principals: list) -> bool:
+                    bound_perms = authz._get_bound_permissions(perm_object_id, "write")
+                    return context.check_permission(principals, bound_perms)
+
+                self.model.check_write_permission = _check_write_permission
 
     @reify
     def id_generator(self) -> Any:
