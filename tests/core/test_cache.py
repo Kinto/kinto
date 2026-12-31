@@ -171,6 +171,21 @@ class RedisCacheTest(CacheTest, unittest.TestCase):
         self.assertEqual(backend._client.connection_pool.max_connections, 111)
         self.assertEqual(backend._client.connection_pool.timeout, 3.14)  # ty: ignore[missing-attribute]
 
+    def test_set_with_non_positive_ttl_deletes_key(self):
+        self.cache.set("foobar", "toto", 42)
+        self.cache.set("foobar", "tata", 0)
+        self.assertIsNone(self.cache.get("foobar"))
+
+    def test_set_with_submillisecond_ttl_uses_nonzero_expiry(self):
+        with mock.patch.object(self.cache._client, "psetex") as mock_psetex:
+            self.cache.set("foobar", "toto", 0.0005)
+        self.assertEqual(mock_psetex.call_args[0][1], 1)
+
+    def test_expire_with_non_positive_ttl_deletes_key(self):
+        self.cache.set("foobar", "toto", 42)
+        self.cache.expire("foobar", -1)
+        self.assertIsNone(self.cache.get("foobar"))
+
 
 @pytest.mark.xdist_group("postgres")
 @skip_if_no_postgresql
