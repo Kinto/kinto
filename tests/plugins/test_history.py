@@ -1139,6 +1139,21 @@ class SnapshotViewTest(HistoryWebTest):
 
         assert "gone" not in snap_by_id
 
+    def test_snapshot_skips_record_deleted_before_and_recreated_after_timestamp(self):
+        self.app.put_json(
+            f"{self.collection_uri}/records/reborn", {"data": {"v": 1}}, headers=self.headers
+        )
+        deleted = self.app.delete(f"{self.collection_uri}/records/reborn", headers=self.headers)
+        ts_after_delete = deleted.json["data"]["last_modified"]
+        # Recreate strictly after ts_after_delete so it enters changed_rids.
+        self.app.put_json(
+            f"{self.collection_uri}/records/reborn", {"data": {"v": 2}}, headers=self.headers
+        )
+
+        snap_by_id = self.get_snapshot_by_rid(ts_after_delete)
+
+        assert "reborn" not in snap_by_id
+
     def test_snapshot_when_no_records_changed_since_timestamp(self):
         ts = self.record["last_modified"]  # snapshot barrier
         resp = self.app.get(f"{self.collection_uri}/records", headers=self.headers)
