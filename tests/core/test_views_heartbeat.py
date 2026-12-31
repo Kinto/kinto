@@ -72,7 +72,9 @@ class FailureTest(BaseWebTest, unittest.TestCase):
         pending = Future()
         self.app.app.registry.heartbeats = {"probe": lambda r: True}
         with (
-            mock.patch("kinto.core.views.heartbeat.ThreadPoolExecutor.submit", return_value=pending),
+            mock.patch(
+                "kinto.core.views.heartbeat.ThreadPoolExecutor.submit", return_value=pending
+            ),
             mock.patch("kinto.core.views.heartbeat.wait", return_value=(set(), {pending})),
         ):
             response = self.app.get("/__heartbeat__", status=503)
