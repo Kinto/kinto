@@ -43,6 +43,9 @@ class StatsDService:
         return self._client.timer(key)
 
     def observe(self, key: str, value: Any, labels: list = []) -> Any:
+        if labels:
+            # [("method", "get")] -> "method.get"
+            key = f"{key}." + ".".join(f"{label[0]}.{sanitize(label[1])}" for label in labels)
         return self._client.gauge(key, sanitize(value))
 
     def count(self, key: str, count: int = 1, unique: Any = None) -> Any:

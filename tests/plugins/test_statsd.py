@@ -38,6 +38,11 @@ class StatsdClientTest(unittest.TestCase):
             self.client.observe("size", 3.14)
             mocked_client.gauge.assert_called_with("size", 3.14)
 
+    def test_observe_with_labels_appends_sanitized_labels_to_key(self):
+        with mock.patch.object(self.client, "_client") as mocked_client:
+            self.client.observe("size", 3.14, labels=[("method", "get:all"), ("endpoint", "/")])
+            mocked_client.gauge.assert_called_with("size.method.getall.endpoint./", 3.14)
+
     def test_timer_without_value_returns_context_manager(self):
         with mock.patch.object(self.client, "_client") as mocked_client:
             self.client.timer("request.time")
