@@ -1198,3 +1198,16 @@ class SnapshotViewTest(HistoryWebTest):
             f"{self.bucket_uri}/snapshot/collections/{self.collection_id}@1234",
             status=200,
         )
+
+
+class UriToDictTest(unittest.TestCase):
+    def test_invalid_five_part_uri_raises_value_error(self):
+        from kinto.plugins.history import uri_to_dict
+
+        for bad_uri in (
+            "/buckets/b1/unknown/r1",
+            "/buckets/b1/collections/",
+            "buckets/b1/collections/c1",
+        ):
+            with self.assertRaises(ValueError):
+                uri_to_dict(bad_uri)
