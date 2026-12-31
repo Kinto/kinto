@@ -83,7 +83,7 @@ def _generate_colander_validator(location):
 
 
 body_validator = _generate_colander_validator("body")
-headers_validator = _generate_colander_validator("headers")
+headers_validator = _generate_colander_validator("header")
 path_validator = _generate_colander_validator("path")
 querystring_validator = _generate_colander_validator("querystring")
 
