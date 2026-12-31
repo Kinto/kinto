@@ -307,6 +307,20 @@ class TestCORS(TestCase):
             },
         )
 
+    def test_preflight_ignores_empty_request_headers(self):
+        resp = self.app.options(
+            "/spam",
+            headers={
+                "Origin": "notmyidea.org",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "x-my-header, , ",
+            },
+        )
+        allow_headers = [
+            h.strip() for h in resp.headers["Access-Control-Allow-Headers"].split(",")
+        ]
+        self.assertNotIn("", allow_headers)
+
     def test_400_returns_CORS_headers(self):
         resp = self.app.get("/bacon/not", status=400, headers={"Origin": "notmyidea.org"})
         self.assertIn("Access-Control-Allow-Origin", resp.headers)
