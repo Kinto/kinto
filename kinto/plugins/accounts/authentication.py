@@ -17,6 +17,16 @@ def account_check(username: str, password: str, request) -> bool | None:
     cache_ttl = int(settings.get("account_cache_ttl_seconds", 30))
     hashed_password = utils.hmac_digest(cache_key, password)
 
+    # Cache the outcome per request so repeated lookups (e.g. from error views)
+    # do not call bcrypt.checkpw multiple times for the same credentials.
+    request_cache = getattr(request, "_cache_account_checks", None)
+    if request_cache is None:
+        request_cache = {}
+        request._cache_account_checks = request_cache
+    request_cache_key = (cache_key, hashed_password)
+    if request_cache_key in request_cache:
+        return request_cache[request_cache_key]
+
     # Check cache to see whether somebody has recently logged in with the same
     # username and password.
     cache = request.registry.cache
@@ -26,6 +36,7 @@ def account_check(username: str, password: str, request) -> bool | None:
     if cache_result == hashed_password:
         # Refresh the cache TTL.
         cache.expire(cache_key, cache_ttl)
+        request_cache[request_cache_key] = True
         return True
 
     # Back to standard procedure
@@ -35,6 +46,7 @@ def account_check(username: str, password: str, request) -> bool | None:
             parent_id=parent_id, resource_name="account", object_id=username
         )
     except storage_exceptions.ObjectNotFoundError:
+        request_cache[request_cache_key] = None
         return None
 
     hashed = existing["password"].encode(encoding="utf-8")
@@ -42,7 +54,11 @@ def account_check(username: str, password: str, request) -> bool | None:
     # Check if password is valid (it is a very expensive computation)
     if bcrypt.checkpw(pwd_str, hashed):
         cache.set(cache_key, hashed_password, ttl=cache_ttl)
+        request_cache[request_cache_key] = True
         return True
+
+    request_cache[request_cache_key] = None
+    return None
 
 
 class AccountsAuthenticationPolicy(base_auth.BasicAuthAuthenticationPolicy):
