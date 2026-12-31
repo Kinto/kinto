@@ -7,15 +7,17 @@ from kinto.core.views.openapi import openapi_view
 
 class OpenAPIViewCacheIsolationTest(unittest.TestCase):
     def test_caches_spec_per_registry_not_globally(self):
+        introspector = mock.Mock()
+        introspector.get.return_value = None
         req1 = mock.Mock(host="app1.example.com")
         req1.registry = types.SimpleNamespace(
             settings={"project_name": "App One", "http_api_version": "1.0"},
-            introspector=mock.Mock(),
+            introspector=introspector,
         )
         req2 = mock.Mock(host="app2.example.com")
         req2.registry = types.SimpleNamespace(
             settings={"project_name": "App Two", "http_api_version": "1.0"},
-            introspector=mock.Mock(),
+            introspector=introspector,
         )
 
         spec1 = openapi_view(req1)
