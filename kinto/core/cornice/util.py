@@ -86,7 +86,9 @@ def content_type_matches(request, content_types):
     Check whether ``request.content_type``
     matches given list of content types.
     """
-    return request.content_type in content_types
+    if not request.content_type:
+        return request.content_type in content_types
+    return request.content_type.lower() in (ct.lower() for ct in content_types)
 
 
 class ContentTypePredicate(object):
@@ -108,7 +110,9 @@ class ContentTypePredicate(object):
     phash = text
 
     def __call__(self, context, request):
-        return request.content_type == self.val
+        if not request.content_type or not self.val:
+            return request.content_type == self.val
+        return request.content_type.lower() == self.val.lower()
 
 
 def func_name(f):
