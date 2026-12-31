@@ -73,11 +73,12 @@ def get_heartbeat(request) -> dict:
     # Log timed-out heartbeats.
     for future in not_done:
         name = future_names[future]
+        status[name] = False
         error_msg = f"'{name}' heartbeat has exceeded timeout of {seconds} seconds."
         logger.error(error_msg)
 
-    # If any has failed, return a 503 error response.
-    has_error = not all([v or v is None for v in status.values()])
+    # If any has failed or timed out, return a 503 error response.
+    has_error = bool(not_done) or not all([v or v is None for v in status.values()])
     if has_error:
         request.response.status = 503
 
