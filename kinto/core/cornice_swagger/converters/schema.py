@@ -210,7 +210,8 @@ class ArrayTypeConverter(TypeConverter):
     def convert_type(self, schema_node):
         converted = super(ArrayTypeConverter, self).convert_type(schema_node)
 
-        converted["items"] = self.dispatcher(schema_node.children[0])
+        if schema_node.children:
+            converted["items"] = self.dispatcher(schema_node.children[0])
 
         return converted
 
