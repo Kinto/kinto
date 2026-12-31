@@ -487,6 +487,36 @@ is set to ``true``, it will override the setting ``kinto.elasticsearch.refresh_e
 file.
 
 
+.. _plugin-init-settings:
+
+Show plugin settings in ``kinto init``
+--------------------------------------
+
+To include examples in newly generated configuration files, register the
+mapping above as a ``kinto.config`` entry point in :file:`pyproject.toml`.
+Use the plugin's import name as the entry point name.
+
+.. code-block:: toml
+
+    [project.entry-points."kinto.config"]
+    kinto_elasticsearch = "kinto_elasticsearch:DEFAULT_SETTINGS"
+
+After reinstalling the plugin in Kinto's environment, run ``kinto init``
+with a new file. The generated file includes the following comments in
+the plugins section.
+
+.. code-block:: ini
+
+    # kinto_elasticsearch
+    # kinto.elasticsearch.refresh_enabled = false
+
+Kinto adds the ``kinto.`` prefix if needed. Use ``None`` to leave a value
+blank for the administrator to fill in. The entry point is imported during
+initialization, so expose only static, public examples. If the defaults
+contain secrets or read from the environment, register a separate mapping
+of sample values.
+
+
 Test it altogether
 ------------------
 

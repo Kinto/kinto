@@ -1,8 +1,11 @@
 import logging
 import os
+from collections.abc import Mapping
 from datetime import datetime
 from functools import lru_cache
 from hashlib import sha256
+from importlib import metadata
+from textwrap import indent
 from time import strftime
 
 from kinto import __version__
@@ -25,6 +28,7 @@ def render_template(template, destination, **kwargs):
 
     with open(template, "r", encoding="utf-8") as f:
         raw_template = f.read()
+        kwargs.setdefault("plugin_settings", "")
         rendered = raw_template.format_map(kwargs)
         with open(destination, "w+", encoding="utf-8") as output:
             output.write(rendered)
@@ -58,10 +62,41 @@ cache_backend_to_values = {
 }
 
 
+def _plugin_settings() -> str:
+    """Render settings from opt-in plugins without enabling them."""
+    blocks = []
+    plugins = metadata.entry_points(group="kinto.config")
+    for plugin in sorted(plugins, key=lambda entry: entry.name):
+        try:
+            defaults = plugin.load()
+            if not isinstance(defaults, Mapping):
+                raise TypeError("Expected a mapping of setting names to defaults")
+            if not defaults:
+                continue
+
+            lines = [plugin.name]
+            for key, value in sorted(defaults.items()):
+                key = key.removeprefix("kinto.")
+                if isinstance(value, bool):
+                    value = str(value).lower()
+                elif value is None:
+                    value = ""
+                value = "\n    ".join(str(value).splitlines())
+                lines.append(f"kinto.{key} = {value}".rstrip())
+
+            # Comment the entire block, including any continuation lines.
+            blocks.append(indent("\n".join(lines), "# "))
+        except Exception as exc:
+            logger.warning("Skipping configuration for plugin %s: %s", plugin.name, exc)
+
+    return "\n" + "\n\n".join(blocks) + "\n" if blocks else ""
+
+
 def init(config_file, backend, cache_backend, host="127.0.0.1"):
     values = {}
 
     values["host"] = host
+    values["plugin_settings"] = _plugin_settings()
     values["secret"] = core_utils.random_bytes_hex(32)
     values["bucket_id_salt"] = core_utils.random_bytes_hex(32)
 
