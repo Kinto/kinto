@@ -31,6 +31,10 @@ Configuration file
 
 Creates a configuration file that works out of the box.
 
+Installed plugins can :ref:`provide example settings <plugin-init-settings>`.
+These appear as comments in the generated file. To enable a plugin, add it
+to ``kinto.includes``, then uncomment and edit the settings you need.
+
 ::
 
     usage: kinto init [-h] [--backend BACKEND]

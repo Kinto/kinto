@@ -1,11 +1,21 @@
 import os
 import tempfile
 import unittest
+from configparser import RawConfigParser
+from contextlib import chdir
 from datetime import datetime, timedelta
+from pathlib import Path
 from time import strftime
 from unittest import mock
 
 from kinto import __version__, config
+
+
+def plugin_entry_point(name, defaults):
+    plugin = mock.Mock()
+    plugin.name = name
+    plugin.load.return_value = defaults
+    return plugin
 
 
 class ConfigTest(unittest.TestCase):
@@ -63,6 +73,64 @@ class ConfigTest(unittest.TestCase):
 
         self.assertEqual(destination_temp, sample)
 
+    @mock.patch("importlib.metadata.entry_points")
+    def test_init_includes_plugin_defaults_as_comments(self, entry_points):
+        entry_points.return_value = [
+            plugin_entry_point(
+                "search",
+                {"search.refresh_enabled": False, "kinto.search.index": None, "search.limit": 0},
+            ),
+            plugin_entry_point("example", {"example.text": "first\r\n[extra]\noption = value"}),
+        ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            dest = Path(directory) / "kinto.ini"
+            config.init(dest, backend="memory", cache_backend="memory")
+            content = dest.read_text(encoding="utf-8")
+
+        entry_points.assert_called_once_with(group="kinto.config")
+        self.assertIn(
+            "\n# example\n"
+            "# kinto.example.text = first\n"
+            "#     [extra]\n"
+            "#     option = value\n\n"
+            "# search\n"
+            "# kinto.search.index =\n"
+            "# kinto.search.limit = 0\n"
+            "# kinto.search.refresh_enabled = false\n\n"
+            "# Backends",
+            content,
+        )
+        parser = RawConfigParser()
+        parser.read_string(content)
+        self.assertFalse(parser.has_section("extra"))
+        self.assertFalse(parser.has_option("app:main", "kinto.search.limit"))
+        self.assertNotIn("search", parser.get("app:main", "kinto.includes"))
+
+    @mock.patch("importlib.metadata.entry_points")
+    def test_init_skips_broken_and_empty_plugins(self, entry_points):
+        broken = plugin_entry_point("broken", {})
+        broken.load.side_effect = ImportError("missing dependency")
+        entry_points.return_value = [
+            broken,
+            plugin_entry_point("empty", {}),
+            plugin_entry_point("invalid", "not a mapping"),
+            plugin_entry_point("valid", {"valid.enabled": True}),
+        ]
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            self.assertLogs(config.logger, "WARNING") as logs,
+        ):
+            dest = Path(directory) / "kinto.ini"
+            config.init(dest, backend="memory", cache_backend="memory")
+            content = dest.read_text(encoding="utf-8")
+
+        self.assertIn("broken", logs.output[0])
+        self.assertIn("invalid", logs.output[1])
+        self.assertNotIn("# empty", content)
+        self.assertIn("# kinto.valid.enabled = true", content)
+
     def test_create_destination_directory(self):
         dest = os.path.join(tempfile.mkdtemp(), "config", "kinto.ini")
 
@@ -112,6 +180,7 @@ class ConfigTest(unittest.TestCase):
                 "secret": kwargs["secret"],
                 "bucket_id_salt": kwargs["bucket_id_salt"],
                 "storage_backend": "kinto.core.storage.postgresql",
+                "plugin_settings": mock.ANY,
                 "cache_backend": "kinto.core.cache.postgresql",
                 "permission_backend": "kinto.core.permission.postgresql",
                 "storage_url": postgresql_url,
@@ -143,6 +212,7 @@ class ConfigTest(unittest.TestCase):
                 "secret": kwargs["secret"],
                 "bucket_id_salt": kwargs["bucket_id_salt"],
                 "storage_backend": "kinto.core.storage.postgresql",
+                "plugin_settings": mock.ANY,
                 "cache_backend": "kinto.core.cache.memcached",
                 "permission_backend": "kinto.core.permission.postgresql",
                 "storage_url": postgresql_url,
@@ -160,7 +230,8 @@ class ConfigTest(unittest.TestCase):
 
     @mock.patch("kinto.config.render_template")
     def test_init_memory_values(self, mocked_render_template):
-        config.init("kinto.ini", backend="memory", cache_backend="memory")
+        with mock.patch("importlib.metadata.entry_points", return_value=[]):
+            config.init("kinto.ini", backend="memory", cache_backend="memory")
 
         args, kwargs = list(mocked_render_template.call_args)
         self.assertEqual(args, ("kinto.tpl", "kinto.ini"))
@@ -172,6 +243,7 @@ class ConfigTest(unittest.TestCase):
                 "secret": kwargs["secret"],
                 "bucket_id_salt": kwargs["bucket_id_salt"],
                 "storage_backend": "kinto.core.storage.memory",
+                "plugin_settings": "",
                 "cache_backend": "kinto.core.cache.memory",
                 "permission_backend": "kinto.core.permission.memory",
                 "storage_url": "",
@@ -188,8 +260,8 @@ class ConfigTest(unittest.TestCase):
         )
 
     def test_render_template_works_with_file_in_cwd(self):
-        temp_path = tempfile.mkdtemp()
-        os.chdir(temp_path)
+        temp_path = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(chdir(temp_path))
         config.render_template(
             "kinto.tpl",
             "kinto.ini",

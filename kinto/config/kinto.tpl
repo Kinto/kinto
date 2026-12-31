@@ -36,7 +36,7 @@ kinto.includes = kinto.plugins.default_bucket
                  kinto.plugins.admin
                  kinto.plugins.accounts
 #                kinto.plugins.history
-
+{plugin_settings}
 # Backends
 # https://kinto.readthedocs.io/en/latest/configuration/settings.html#storage
 #
