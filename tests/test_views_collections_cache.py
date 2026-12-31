@@ -99,6 +99,20 @@ class CollectionExpiresTest(BaseWebTest, unittest.TestCase):
             status=400,
         )
 
+    def test_cache_expires_must_be_non_negative(self):
+        self.app.put_json(
+            self.collection_url,
+            {"data": {"cache_expires": -1}},
+            headers=self.headers,
+            status=400,
+        )
+        self.app.put_json(
+            self.collection_url,
+            {"data": {"cache_expires": -(10**20)}},
+            headers=self.headers,
+            status=400,
+        )
+
     def test_cache_expires_must_not_overflow_the_expires_header(self):
         self.app.put_json(
             self.collection_url,
