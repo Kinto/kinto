@@ -27,9 +27,9 @@ openapi_response_schemas = {
     operation_id="get_openapi_spec",
 )
 def openapi_view(request) -> dict:
-    # Only build json once
+    # Only build json once per application registry.
     try:
-        return openapi_view.__json__
+        return request.registry._openapi_json
     except AttributeError:
         # ``get_services()`` returns the process-global list of registered
         # services. Restrict it to the ones actually routed by this app, so
@@ -40,5 +40,5 @@ def openapi_view(request) -> dict:
             for service in get_services()
             if introspector.get("routes", getattr(service, "pyramid_route", None) or service.name)
         ]
-        openapi_view.__json__ = OpenAPI(services, request).generate()
-        return openapi_view.__json__
+        request.registry._openapi_json = OpenAPI(services, request).generate()
+        return request.registry._openapi_json
