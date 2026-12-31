@@ -133,7 +133,13 @@ class PrometheusService:
             prefix_clean = _fix_metric_name(prefix).replace("_", "") + "_"
         self.prefix = prefix_clean.lower()
         self.disabled_metrics = [
-            _fix_metric_name(m).removeprefix(self.prefix) for m in disabled_metrics
+            (
+                fixed[len(self.prefix) :]
+                if self.prefix and fixed.lower().startswith(self.prefix)
+                else fixed
+            )
+            for m in disabled_metrics
+            for fixed in (_fix_metric_name(m),)
         ]
         self.histogram_buckets = histogram_buckets
 
