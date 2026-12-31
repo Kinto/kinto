@@ -12,6 +12,7 @@ from kinto.core.events import (
     ResourceRead,
     notify_resource_event,
 )
+from kinto.core.resource.model import Model
 from kinto.core.storage.exceptions import BackendError
 from kinto.core.testing import skip_if_no_prometheus, skip_if_no_statsd, unittest
 
@@ -247,6 +248,30 @@ class ImpactedObjectsTest(BaseEventTest, unittest.TestCase):
         self.assertEqual(impacted_objects[1]["old"]["id"], impacted_objects[1]["new"]["id"])
         deleted_ids = {impacted_objects[0]["new"]["id"], impacted_objects[1]["new"]["id"]}
         self.assertEqual(deleted_ids, {object1["id"], object2["id"]})
+
+    def test_plural_delete_pairs_old_and_new_when_objects_change_in_between(self):
+        objects = [
+            self.app.post_json(self.plural_url, self.body, headers=self.headers).json["data"]
+            for _ in range(3)
+        ]
+        delete_objects = Model.delete_objects
+
+        def concurrent_delete_objects(model, *args, **kwargs):
+            model.delete_object(objects[0])
+            created = model.create_object({"name": "created in between"})
+            objects.append(created)
+            # Storage backends do not guarantee the order of deleted objects.
+            return delete_objects(model, *args, **kwargs)[::-1]
+
+        with mock.patch.object(Model, "delete_objects", concurrent_delete_objects):
+            self.app.delete(self.plural_url, headers=self.headers, status=200)
+
+        impacted = {i["new"]["id"]: i for i in self.events[-1].impacted_objects}
+        _, second, third, created = objects
+        self.assertEqual(set(impacted), {second["id"], third["id"], created["id"]})
+        self.assertEqual(impacted[second["id"]]["old"], second)
+        self.assertEqual(impacted[third["id"]]["old"], third)
+        self.assertEqual(impacted[created["id"]]["old"], impacted[created["id"]]["new"])
 
     def test_update_has_old_and_new_object(self):
         resp = self.app.post_json(self.plural_url, self.body, headers=self.headers, status=201)
