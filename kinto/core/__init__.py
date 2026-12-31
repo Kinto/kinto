@@ -138,7 +138,7 @@ class Service(CorniceService):
         cls.renderer = settings["json_renderer"]
         cls.cors_origins = tuple(aslist(settings["cors_origins"]))
         cors_max_age = settings["cors_max_age_seconds"]
-        cls.cors_max_age = int(cors_max_age) if cors_max_age else None
+        cls.cors_max_age = int(cors_max_age) if cors_max_age not in (None, "") else None
 
 
 class JsonLogFormatter(dockerflow_logging.MozlogFormatter):
