@@ -72,7 +72,7 @@ def watch_execution_time(
         method = getattr(obj, name)
         is_method = isinstance(method, types.MethodType)
         if not name.startswith("_") and is_method:
-            metric_name = f"{prefix}.{classname}.seconds"
+            metric_name = f"{prefix}.{classname}.seconds" if prefix else f"{classname}.seconds"
             labels = [("method", name)]
             decorated_method = metrics_service.timer(metric_name, labels=labels)(method)
             setattr(obj, name, decorated_method)

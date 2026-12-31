@@ -32,6 +32,13 @@ class WatchExecutionTimeTest(unittest.TestCase):
         self.test_object._private_method()
         self.assertFalse(self.mocked().timer.called)
 
+    def test_empty_prefix_omits_leading_dot(self):
+        obj = TestedClass()
+        mocked = mock.MagicMock()
+        metrics.watch_execution_time(mocked, obj)
+        obj.test_method()
+        mocked.timer.assert_called_with("testedclass.seconds", labels=[("method", "test_method")])
+
 
 class ListenerWithTimerTest(unittest.TestCase):
     def setUp(self):
