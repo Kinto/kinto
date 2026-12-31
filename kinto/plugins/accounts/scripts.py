@@ -3,7 +3,7 @@ import logging
 from typing import Any
 
 import transaction as current_transaction
-from pyramid.settings import asbool
+from pyramid.settings import asbool, aslist
 
 from .utils import hash_password
 from .views import AccountIdGenerator
@@ -24,7 +24,7 @@ def create_user(
         logger.error(message)
         return 51
 
-    if "kinto.plugins.accounts" not in settings["includes"]:
+    if "kinto.plugins.accounts" not in aslist(settings["includes"]):
         message = "Cannot create a user when the accounts plugin is not installed."
         logger.error(message)
         return 52
