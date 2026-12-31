@@ -50,7 +50,9 @@ def create_collection(request: Any, bucket_id: str) -> None:
         return
 
     # Do nothing if current request will already create the collection.
-    collection_put = request.method.lower() == "put" and subpath.rstrip("/") == f"collections/{collection_id}"
+    collection_put = (
+        request.method.lower() == "put" and subpath.rstrip("/") == f"collections/{collection_id}"
+    )
     if collection_put:
         return
 
