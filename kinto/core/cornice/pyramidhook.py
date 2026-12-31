@@ -261,14 +261,14 @@ def register_service_views(config, service):
         if predicate_definitions:
             empty_contenttype = [({"kind": "content_type", "value": ""},)]
             for predicate_list in predicate_definitions + empty_contenttype:
-                args = dict(args)  # make a copy of the dict to not modify it
+                view_args = dict(args)  # make a copy of the dict to not modify it
 
                 # prepare view args by evaluating complex predicates
-                _mungle_view_args(args, predicate_list)
+                _mungle_view_args(view_args, predicate_list)
 
                 # We register the same view multiple times with different
                 # accept / content_type / custom_predicates arguments
-                config.add_view(view=decorated_view, route_name=route_name, **args)
+                config.add_view(view=decorated_view, route_name=route_name, **view_args)
 
         else:
             # it is a simple view, we don't need to loop on the definitions
@@ -348,7 +348,7 @@ def _mungle_view_args(args, predicate_list):
         value = predicate_entry["value"]
 
         # we need to build a custom predicate if argument value is a callable
-        predicates = args.get("custom_predicates", [])
+        predicates = list(args.get("custom_predicates", []))
         if callable(value):
             func = callable_map[kind]
             predicate_checker = functools.partial(func, value)
