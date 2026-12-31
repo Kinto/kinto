@@ -18,6 +18,7 @@ from kinto.core.utils import (
     find_nested_value,
     follow_subrequest,
     hmac_digest,
+    instance_uri,
     native_value,
     prefixed_principals,
     random_bytes_hex,
@@ -349,3 +350,29 @@ class InstanceURIRegistryTest(unittest.TestCase):
         self.assertEqual(args[1], "object")
 
         self.assertEqual(kwargs, {"a": 1})
+
+
+class InstanceURITest(unittest.TestCase):
+    def test_instance_uri_strips_script_name(self):
+        request = mock.Mock()
+        request.script_name = "/dev"
+        request.route_path.return_value = "/dev/v1/buckets/foo"
+        self.assertEqual(instance_uri(request, "bucket", id="foo"), "/buckets/foo")
+
+    def test_instance_uri_strips_script_name_with_trailing_slash(self):
+        request = mock.Mock()
+        request.script_name = "/dev/"
+        request.route_path.return_value = "/dev/v1/buckets/foo"
+        self.assertEqual(instance_uri(request, "bucket", id="foo"), "/buckets/foo")
+
+    def test_instance_uri_does_not_strip_partial_segment(self):
+        request = mock.Mock()
+        request.script_name = "/dev"
+        request.route_path.return_value = "/device/buckets/foo"
+        self.assertEqual(instance_uri(request, "bucket", id="foo"), "/device/buckets/foo")
+
+    def test_instance_uri_without_script_name(self):
+        request = mock.Mock()
+        request.script_name = ""
+        request.route_path.return_value = "/v1/buckets/foo"
+        self.assertEqual(instance_uri(request, "bucket", id="foo"), "/buckets/foo")
