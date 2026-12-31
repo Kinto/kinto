@@ -74,6 +74,11 @@ class MigratorMixin:
             logger.info(f"Created PostgreSQL {self.name} schema (version {self.schema_version}).")
 
     def migrate_schema(self, start_version: int, dry_run: bool) -> None:
+        if start_version > self.schema_version:
+            raise AssertionError(
+                f"PostgreSQL {self.name} schema version {start_version} is newer than "
+                f"supported version {self.schema_version}."
+            )
         migrations = [(v, v + 1) for v in range(start_version, self.schema_version)]
         for migration in migrations:
             expected = migration[0]
