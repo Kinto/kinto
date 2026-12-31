@@ -64,9 +64,7 @@ class OpenAPITest(BaseWebTest, unittest.TestCase):
         unmatched_service = mock.MagicMock(
             definitions=[("GET", None, {"permission": "__no_permission_required__"})]
         )
-        expected = [
-            {name: list(roles)} for name, roles in self.generator.security_roles.items()
-        ]
+        expected = [{name: list(roles)} for name, roles in self.generator.security_roles.items()]
         self.assertEqual(self.generator.default_security(empty_service, "GET"), expected)
         self.assertEqual(self.generator.default_security(unmatched_service, "POST"), expected)
         self.assertEqual(self.generator.default_security(unmatched_service, "GET"), [])
