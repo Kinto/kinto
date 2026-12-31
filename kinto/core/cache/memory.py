@@ -52,6 +52,7 @@ class Cache(CacheBase):
 
     @synchronized
     def ttl(self, key: str) -> float:
+        self._clean_expired()
         ttl = self._ttl.get(self.prefix + key)
         if ttl is not None:
             return (ttl - msec_time()) / 1000.0
@@ -59,7 +60,9 @@ class Cache(CacheBase):
 
     @synchronized
     def expire(self, key: str, ttl: float) -> None:
-        self._ttl[self.prefix + key] = msec_time() + int(ttl * 1000.0)
+        item_key = self.prefix + key
+        if item_key in self._store:
+            self._ttl[item_key] = msec_time() + int(ttl * 1000.0)
 
     @synchronized
     def set(self, key: str, value: Any, ttl: float) -> None:
@@ -67,12 +70,12 @@ class Cache(CacheBase):
             raise TypeError("a string-like object is required, not 'bytes'")
         self._clean_expired()
         self._clean_oversized()
-        self.expire(key, ttl)
         item_key = self.prefix + key
         if item_key in self._store:
             self._quota -= size_of(item_key, self._store[item_key])
         self._store[item_key] = value
         self._created_at[item_key] = msec_time()
+        self.expire(key, ttl)
         self._quota += size_of(item_key, value)
 
     @synchronized
