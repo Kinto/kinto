@@ -213,7 +213,10 @@ def dict_merge(a: dict, b: dict) -> dict:
     result = dict(**b)
     for key, value in a.items():
         if isinstance(value, collections_abc.Mapping):
-            value = dict_merge(value, result.setdefault(key, {}))
+            existing = result.get(key)
+            value = dict_merge(
+                value, existing if isinstance(existing, collections_abc.Mapping) else {}
+            )
         result[key] = value
     return result
 
