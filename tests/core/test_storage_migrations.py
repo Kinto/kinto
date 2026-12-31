@@ -300,7 +300,9 @@ class PostgresqlStorageMigrationTest(unittest.TestCase):
         self.storage.initialize_schema()
 
         with self.storage.client.connect() as conn:
-            conn.execute(sa.text("DROP FUNCTION IF EXISTS collection_timestamp(VARCHAR, VARCHAR);"))
+            conn.execute(
+                sa.text("DROP FUNCTION IF EXISTS collection_timestamp(VARCHAR, VARCHAR);")
+            )
 
         postgresql_storage.Storage.schema_version = 16
         self.storage.initialize_schema()
