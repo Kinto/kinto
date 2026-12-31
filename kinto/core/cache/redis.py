@@ -1,5 +1,6 @@
 import logging
 from functools import wraps
+from math import ceil
 from typing import Any, cast
 from urllib.parse import urlparse
 
@@ -73,14 +74,20 @@ class Cache(CacheBase):
 
     @wrap_redis_error
     def expire(self, key: str, ttl: float) -> None:
-        self._client.pexpire(self.prefix + key, int(ttl * 1000))
+        if ttl <= 0:
+            self._client.delete(self.prefix + key)
+            return
+        self._client.pexpire(self.prefix + key, ceil(ttl * 1000))
 
     @wrap_redis_error
     def set(self, key: str, value: Any, ttl: float) -> None:
         if isinstance(value, bytes):
             raise TypeError("a string-like object is required, not 'bytes'")
+        if ttl <= 0:
+            self._client.delete(self.prefix + key)
+            return
         value = json.dumps(value)
-        self._client.psetex(self.prefix + key, int(ttl * 1000), value)
+        self._client.psetex(self.prefix + key, ceil(ttl * 1000), value)
 
     @wrap_redis_error
     def get(self, key: str) -> Any:
