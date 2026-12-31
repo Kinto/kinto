@@ -14,7 +14,9 @@ MAX_CACHE_EXPIRES = 2**31
 class CollectionSchema(resource.ResourceSchema):
     schema = JSONSchemaMapping(missing=colander.drop)
     cache_expires = colander.SchemaNode(
-        colander.Int(), validator=colander.Range(min=0, max=MAX_CACHE_EXPIRES), missing=colander.drop
+        colander.Int(),
+        validator=colander.Range(min=0, max=MAX_CACHE_EXPIRES),
+        missing=colander.drop,
     )
 
 
