@@ -966,6 +966,25 @@ class DisabledExplicitPermissionsTest(HistoryWebTest, unittest.TestCase):
             [("create", "record"), ("create", "collection"), ("create", "bucket")],
         )
 
+    def test_multiple_impacted_objects_all_recorded_in_history(self):
+        self.app.put_json(
+            "/buckets/test/collections/test/records/r1",
+            {"data": {"title": "one"}},
+            headers=self.alice_headers,
+        )
+        self.app.put_json(
+            "/buckets/test/collections/test/records/r2",
+            {"data": {"title": "two"}},
+            headers=self.alice_headers,
+        )
+        self.app.delete("/buckets/test/collections/test/records", headers=self.alice_headers)
+
+        resp = self.app.get("/buckets/test/history", headers=self.alice_headers)
+        deleted_ids = {
+            entry["record_id"] for entry in resp.json["data"] if entry["action"] == "delete"
+        }
+        self.assertEqual(deleted_ids, {"r1", "r2"})
+
 
 class SnapshotViewTest(HistoryWebTest):
     @classmethod
