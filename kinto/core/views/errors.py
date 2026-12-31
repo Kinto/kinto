@@ -55,7 +55,8 @@ def page_not_found(response, request) -> Response:
     errno = ERRORS.MISSING_RESOURCE
     error_msg = "The resource you are looking for could not be found."
 
-    if not request.path.startswith(f"/{request.registry.route_prefix}"):
+    prefix = f"/{request.registry.route_prefix}".rstrip("/")
+    if prefix and request.path != prefix and not request.path.startswith(f"{prefix}/"):
         errno = ERRORS.VERSION_NOT_AVAILABLE
         error_msg = "The requested API version is not available on this server."
     elif trailing_slash_redirection_enabled:
