@@ -125,7 +125,8 @@ class Record(resource.Resource):
 
         metadata_cache_expires = self._collection.get("cache_expires")
         if metadata_cache_expires is not None:
-            cache_expires = max(int(cache_expires or -1), int(metadata_cache_expires))
+            base_cache_expires = int(cache_expires) if cache_expires is not None else -1
+            cache_expires = max(base_cache_expires, int(metadata_cache_expires))
 
         if cache_expires is not None:
             response.cache_expires(seconds=min(int(cache_expires), MAX_CACHE_EXPIRES))
