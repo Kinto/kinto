@@ -72,7 +72,7 @@ class BatchPayloadSchema(colander.MappingSchema):
 
     def deserialize(self, cstruct: Any = colander.null) -> Any:
         """Preprocess received data to carefully merge defaults."""
-        if cstruct is not colander.null:
+        if isinstance(cstruct, dict):
             defaults = cstruct.get("defaults")
             requests = cstruct.get("requests")
             if isinstance(defaults, dict) and isinstance(requests, list):

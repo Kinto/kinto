@@ -460,3 +460,13 @@ class BatchServiceTest(unittest.TestCase):
             self.request.errors[0]["description"], "Number of requests is limited to 22"
         )
         self.assertIsNone(result)  # rest of view not executed
+
+    def test_non_dict_cstruct_raises_colander_invalid(self):
+        import colander
+
+        from kinto.core.views.batch import BatchPayloadSchema
+
+        schema = BatchPayloadSchema()
+        for bad_payload in ("not-a-dict", [], 123):
+            with self.assertRaises(colander.Invalid):
+                schema.deserialize(bad_payload)
