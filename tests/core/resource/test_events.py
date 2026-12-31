@@ -531,6 +531,7 @@ class PrometheusTest(BaseWebTest, unittest.TestCase):
 class NotifyResourceEventTest(unittest.TestCase):
     def test_resource_data_without_id_does_not_raise_keyerror(self):
         from kinto.core.events import ACTIONS, notify_resource_event
+        from kinto.core.testing import DummyRequest
 
         request = DummyRequest(method="POST", path="/buckets/b1")
         request.matchdict = {"id": "from-matchdict"}
@@ -554,6 +555,7 @@ class NotifyResourceEventTest(unittest.TestCase):
 
     def test_resource_data_is_not_mutated_when_id_present(self):
         from kinto.core.events import ACTIONS, notify_resource_event
+        from kinto.core.testing import DummyRequest
 
         request = DummyRequest(method="POST", path="/buckets/b1")
         request.matchdict = {}
