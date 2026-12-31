@@ -330,6 +330,15 @@ class GuestAuthorizationPolicyTest(unittest.TestCase):
         )
         self.assertFalse(allowed)
 
+    def test_permits_does_not_overwrite_allowed_on_unknown_object(self):
+        self.context.on_plural_endpoint = False
+        self.context.current_object = None
+        self.context.required_permission = "write"
+        self.context.check_permission = mock.MagicMock(side_effect=[True, False])
+        allowed = self.authz.permits(self.context, ["userid"], "write")
+        self.assertTrue(allowed)
+        self.assertEqual(self.context.check_permission.call_count, 1)
+
     def test_perm_object_id_is_naive_if_no_object_path_exists(self):
         def route_path(service_name, **kwargs):
             # Simulate a resource that has no object_path (only list).
