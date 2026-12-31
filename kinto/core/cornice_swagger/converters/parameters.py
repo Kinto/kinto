@@ -25,7 +25,7 @@ class ParameterConverter(object):
         schema.pop("title", None)
         converted.update(schema)
 
-        if schema.get("type") == "array":
+        if schema.get("type") == "array" and "type" in schema.get("items", {}):
             converted["items"] = {"type": schema["items"]["type"]}
 
         return converted
