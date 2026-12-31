@@ -526,3 +526,51 @@ class PrometheusTest(BaseWebTest, unittest.TestCase):
 
         resp = self.app.get("/__metrics__")
         self.assertIn("listeners_test_seconds_count 1.0", resp.text)
+
+
+class NotifyResourceEventTest(unittest.TestCase):
+    def test_resource_data_without_id_does_not_raise_keyerror(self):
+        from kinto.core.events import ACTIONS, notify_resource_event
+
+        request = DummyRequest(method="POST", path="/buckets/b1")
+        request.matchdict = {"id": "from-matchdict"}
+        request.current_resource_name = "record"
+        request.bound_data = {}
+        request.prefixed_userid = "basicauth:alice"
+        resource_data = {"bucket_id": "b1"}
+
+        notify_resource_event(
+            request,
+            parent_id="/buckets/b1",
+            timestamp=123,
+            data={"id": "r1"},
+            action=ACTIONS.CREATE,
+            resource_data=resource_data,
+        )
+
+        payload = request.bound_data["resource_events"]._events[0]["payload"]
+        self.assertNotIn("record_id", payload)
+        self.assertEqual(payload["bucket_id"], "b1")
+
+    def test_resource_data_is_not_mutated_when_id_present(self):
+        from kinto.core.events import ACTIONS, notify_resource_event
+
+        request = DummyRequest(method="POST", path="/buckets/b1")
+        request.matchdict = {}
+        request.current_resource_name = "record"
+        request.bound_data = {}
+        request.prefixed_userid = "basicauth:alice"
+        resource_data = {"id": "r1", "bucket_id": "b1"}
+
+        notify_resource_event(
+            request,
+            parent_id="/buckets/b1",
+            timestamp=123,
+            data={"id": "r1"},
+            action=ACTIONS.CREATE,
+            resource_data=resource_data,
+        )
+
+        self.assertEqual(resource_data, {"id": "r1", "bucket_id": "b1"})
+        payload = request.bound_data["resource_events"]._events[0]["payload"]
+        self.assertEqual(payload["record_id"], "r1")
