@@ -132,11 +132,11 @@ class RecordsValidationTest(BaseWebTestWithSchema, unittest.TestCase):
         for data, schema, expected_field in cases:
             with self.assertRaises(ValidationError) as ctx:
                 validate_schema(data, schema, id_field="id")
-            self.assertEqual(ctx.exception.field, expected_field)
+            self.assertEqual(getattr(ctx.exception, "field", None), expected_field)
 
         with self.assertRaises(ValidationError) as ctx:
             validate_schema({}, {"type": "object", "required": ["title"]}, id_field="id")
-        self.assertEqual(ctx.exception.field, "title")
+        self.assertEqual(getattr(ctx.exception, "field", None), "title")
 
     def test_empty_record_can_be_validated(self):
         self.app.post_json(RECORDS_URL, {"data": {}}, headers=self.headers, status=400)
