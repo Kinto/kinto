@@ -271,6 +271,10 @@ class Permission(PermissionBase, MigratorMixin):
         bound_permissions: list[tuple[str, str]] | None = None,
         with_children: bool = True,
     ) -> dict[str, set[str]]:
+        principals = tuple(principals)
+        if not principals:
+            return {}
+
         placeholders: dict[str, Any] = {}
 
         if bound_permissions is None:
