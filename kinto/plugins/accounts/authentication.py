@@ -19,7 +19,10 @@ def account_check(username: str, password: str, request) -> bool | None:
 
     # Cache the outcome per request so repeated lookups (e.g. from error views)
     # do not call bcrypt.checkpw multiple times for the same credentials.
-    request_cache = request.bound_data.setdefault("account_check", {})
+    request_cache = getattr(request, "_cache_account_checks", None)
+    if request_cache is None:
+        request_cache = {}
+        request._cache_account_checks = request_cache
     request_cache_key = (cache_key, hashed_password)
     if request_cache_key in request_cache:
         return request_cache[request_cache_key]

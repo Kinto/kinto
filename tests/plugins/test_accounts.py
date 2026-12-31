@@ -529,8 +529,7 @@ class CreateUserTest(unittest.TestCase):
 
 class AccountCheckRequestCacheTest(unittest.TestCase):
     def setUp(self):
-        self.request = mock.MagicMock()
-        self.request.bound_data = {}
+        self.request = mock.MagicMock(spec=["registry"])
         self.request.registry.settings = {
             "userid_hmac_secret": "secret",
             "account_cache_ttl_seconds": "30",
@@ -568,3 +567,22 @@ class AccountCheckRequestCacheTest(unittest.TestCase):
             assert account_check("ethan", "right", self.request) is True
             assert account_check("ethan", "right", self.request) is True
             assert checkpw.call_count == 2
+
+    def test_does_not_share_cache_via_bound_data(self):
+        from kinto.plugins.accounts.authentication import account_check
+
+        shared_bound_data = {}
+        req1 = mock.MagicMock(spec=["registry", "bound_data"])
+        req1.bound_data = shared_bound_data
+        req1.registry = self.request.registry
+        req2 = mock.MagicMock(spec=["registry", "bound_data"])
+        req2.bound_data = shared_bound_data
+        req2.registry = self.request.registry
+
+        with mock.patch(
+            "kinto.plugins.accounts.authentication.bcrypt.checkpw", return_value=False
+        ) as checkpw:
+            assert account_check("ethan", "wrong", req1) is None
+            assert account_check("ethan", "wrong", req2) is None
+            assert checkpw.call_count == 2
+            assert shared_bound_data == {}
